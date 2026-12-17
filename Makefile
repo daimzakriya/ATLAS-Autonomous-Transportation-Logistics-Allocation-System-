@@ -35,7 +35,7 @@ stack-down:
 	docker compose --profile app --profile observability down
 observability: ## Prometheus :59090, Grafana :53000, Jaeger :56686, Loki
 	OTEL_EXPORTER_OTLP_ENDPOINT=http://jaeger:4318 docker compose --profile app --profile observability up -d
-routing:       ## OSRM with the OpenStreetMap Pakistan extract (~200 MB download, ~10 min preprocessing)
+routing:       ## OSRM with the OpenStreetMap Pakistan extract (~160 MB download, ~10 min preprocessing)
 	docker compose --profile routing up -d && echo "then set OSRM_URL=http://osrm:5000 (containers) or http://localhost:55000 (host)"
 kind:          ## local Kubernetes deployment
 	bash scripts/kind-up.sh

@@ -41,13 +41,21 @@ make simulator  # drives the queued demo trips with SIMULATED GPS
 | S3 (SeaweedFS) | 58333 | |
 | Mailpit UI | 58025 | every e-mail RoadOS sends locally lands here |
 | Prometheus / Grafana / Jaeger | 59090 / 53000 / 56686 | `make observability` |
-| OSRM | 55000 | `make routing` (downloads ~200 MB OpenStreetMap extract for Pakistan) |
+| OSRM | 55000 | `make routing` (downloads ~160 MB OpenStreetMap extract for Pakistan) |
 
 ## Real road-network routing (optional)
 
-`make routing` downloads the Geofabrik Pakistan extract and builds an OSRM graph (one-off, ~10 min, ~4 GB RAM).
-Then set `OSRM_URL=http://osrm:5000` (containers) or `http://localhost:55000` (host) and restart the API. Without it,
-routes use the built-in corridor graph and are labelled `APPROXIMATE_CORRIDOR`.
+```bash
+docker compose --profile routing up -d osrm   # one-off: downloads the Geofabrik Pakistan extract (~160 MB)
+                                              # and builds the OSRM graph (~5-10 min); later starts are instant
+echo "OSRM_URL=http://osrm:5000" >> .env       # containers; host dev: OSRM_URL=http://localhost:55000
+docker compose --profile app up -d             # recreates api/tracking/worker with the new setting
+```
+
+New routes then follow real roads and are labelled `ROAD_NETWORK` / provider `osrm` (car-profile durations ×1.25 for
+trucks; still no live traffic). Trips created before switching keep the route they were planned with; use
+**Recalculate route** on a trip to re-plan it. Without OSRM, routes use the built-in corridor graph and are labelled
+`APPROXIMATE_CORRIDOR`. If OSRM stops responding, RoadOS falls back to the corridor graph automatically.
 
 ## Reset the demo
 

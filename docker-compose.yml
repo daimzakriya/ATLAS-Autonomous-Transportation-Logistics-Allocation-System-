@@ -3,7 +3,7 @@
 #   docker compose up -d                      -> data plane only (postgres/postgis, redis, redpanda, objectstore, mailpit)
 #   docker compose --profile app up -d        -> + api, tracking, worker, gateway (web + API gateway), simulator
 #   docker compose --profile observability up -d   -> + prometheus, grafana, loki, promtail, otel-collector, jaeger
-#   docker compose --profile routing up -d    -> + OSRM with a real Pakistan road network (one-off ~200 MB download)
+#   docker compose --profile routing up -d    -> + OSRM with a real Pakistan road network (one-off ~160 MB download)
 #
 # Host ports are deliberately non-default so RoadOS can run beside other local stacks.
 name: roados
@@ -203,11 +203,25 @@ services:
     ports: ["56686:16686", "54317:4317", "54318:4318"]
 
   # ---------------------------------------------------------------- routing (real road network)
+  # One-off: OpenStreetMap extract for Pakistan from Geofabrik (~160 MB), skipped if already downloaded.
+  osrm-download:
+    profiles: ["routing"]
+    image: curlimages/curl:8.10.1
+    user: "0"
+    volumes: [osrmdata:/data]
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - >-
+        [ -s /data/pakistan-latest.osm.pbf ] && echo "map already downloaded" ||
+        curl -fL --retry 3 -o /data/pakistan-latest.osm.pbf https://download.geofabrik.de/asia/pakistan-latest.osm.pbf
+
   osrm-init:
     profiles: ["routing"]
     image: ghcr.io/project-osrm/osrm-backend:v5.27.1
     volumes: [osrmdata:/data, ./infrastructure/docker/osrm:/scripts:ro]
     entrypoint: ["/bin/sh", "/scripts/prepare.sh"]
+    depends_on:
+      osrm-download: { condition: service_completed_successfully }
 
   osrm:
     profiles: ["routing"]
