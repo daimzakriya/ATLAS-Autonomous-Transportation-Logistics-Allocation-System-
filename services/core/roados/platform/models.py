@@ -39,6 +39,7 @@ class OutboxEvent(Base):
     __table_args__ = (
         Index("ix_outbox_unpublished", "occurred_at", postgresql_where=text("published_at IS NULL")),
         Index("ix_outbox_aggregate", "aggregate_type", "aggregate_id"),
+        Index("ix_outbox_published", "published_at", postgresql_where=text("published_at IS NOT NULL")),
     )
 
 
@@ -49,6 +50,7 @@ class ProcessedEvent(Base):
     consumer: Mapped[str] = mapped_column(String(80), primary_key=True)
     event_id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
     processed_at: Mapped[datetime] = mapped_column(server_default=func.now(), nullable=False)
+    __table_args__ = (Index("ix_processed_events_processed_at", "processed_at"),)
 
 
 class ConsumerFailure(IdMixin, TimestampMixin, Base):
@@ -66,6 +68,7 @@ class ConsumerFailure(IdMixin, TimestampMixin, Base):
     __table_args__ = (
         Index("uq_consumer_failures_consumer_event", "consumer", "event_id", unique=True),
         Index("ix_consumer_failures_due", "next_attempt_at", postgresql_where=text("status = 'RETRYING'")),
+        Index("ix_consumer_failures_resolved", "updated_at", postgresql_where=text("status = 'RESOLVED'")),
     )
 
 

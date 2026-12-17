@@ -34,20 +34,51 @@ export const auth = {
   },
 };
 
+// Keep tabs in step: when another tab rotates the tokens (or signs out), adopt its session.
+if (typeof window !== "undefined") {
+  window.addEventListener("storage", (e) => {
+    if (e.key !== KEY) return;
+    try {
+      session = JSON.parse(e.newValue || "null");
+    } catch {
+      session = null;
+    }
+    listeners.forEach((l) => l());
+  });
+}
+
+function stored(): Session | null {
+  try {
+    return JSON.parse(localStorage.getItem(KEY) || "null");
+  } catch {
+    return null;
+  }
+}
+
 let refreshing: Promise<boolean> | null = null;
+/** Rotate the refresh token. Serialised across tabs with the Web Locks API: refresh tokens are single-use and reusing
+ *  a rotated one revokes the whole session family, so two tabs refreshing at once would sign the user out. A tab that
+ *  waited for the lock first checks whether another tab already rotated, and adopts that session instead. */
 async function refresh(): Promise<boolean> {
   if (!session?.refresh) return false;
-  refreshing ??= fetch("/api/v1/auth/refresh", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ refresh_token: session.refresh }),
-  })
-    .then(async (r) => {
-      if (!r.ok) return false;
-      const j = await r.json();
-      auth.set({ access: j.access_token, refresh: j.refresh_token, orgId: session?.orgId ?? null });
+  const mine = session.refresh;
+  const doRefresh = async (): Promise<boolean> => {
+    const latest = stored();
+    if (latest?.refresh && latest.refresh !== mine) {
+      session = latest;
       return true;
-    })
+    }
+    const r = await fetch("/api/v1/auth/refresh", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ refresh_token: mine }),
+    });
+    if (!r.ok) return false;
+    const j = await r.json();
+    auth.set({ access: j.access_token, refresh: j.refresh_token, orgId: session?.orgId ?? null });
+    return true;
+  };
+  refreshing ??= (navigator.locks ? navigator.locks.request("roados-token-refresh", doRefresh) : doRefresh())
     .catch(() => false)
     .finally(() => setTimeout(() => (refreshing = null), 0));
   return refreshing;

@@ -104,15 +104,17 @@ jobs:
       - uses: azure/setup-helm@v4
       - run: helm lint infrastructure/helm/roados -f infrastructure/helm/roados/values.yaml
       - run: helm lint infrastructure/helm/roados -f infrastructure/helm/roados/values-aws.yaml
+      - run: helm lint infrastructure/helm/roados -f infrastructure/helm/roados/values-aws.yaml -f infrastructure/helm/roados/values-production.yaml
       - name: kubeconform
         run: |
           curl -sL https://github.com/yannh/kubeconform/releases/download/v0.6.7/kubeconform-linux-amd64.tar.gz | tar xz
           helm template roados infrastructure/helm/roados | ./kubeconform -strict -summary -kubernetes-version 1.31.0
 
   terraform:
-    name: Terraform fmt & validate
+    name: Terraform fmt & validate (${{ matrix.env }})
     runs-on: ubuntu-latest
-    defaults: { run: { working-directory: infrastructure/terraform/envs/staging } }
+    strategy: { matrix: { env: [staging, production] } }
+    defaults: { run: { working-directory: "infrastructure/terraform/envs/${{ matrix.env }}" } }
     steps:
       - uses: actions/checkout@v4
       - uses: hashicorp/setup-terraform@v3

@@ -6,15 +6,18 @@ Authorization is always checked server-side via `principal.require(...)`.
 """
 from __future__ import annotations
 
+import threading
+import time
 import uuid
 from collections.abc import Iterator
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 
 from fastapi import Depends, Header, Request
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
+from roados.config import get_settings
 from roados.db import session_factory
 from roados.platform.errors import NotAuthenticated, PermissionDenied
 from roados.platform.rbac import OrgType, P, permissions_for
@@ -136,21 +139,59 @@ def _load_user_principal(db: Session, claims: dict, requested_org: str | None) -
     return p
 
 
-def _load_api_key_principal(db: Session, raw_key: str) -> Principal:
+# Telematics devices authenticate every GPS batch with an API key. Verified keys are cached per process for
+# API_KEY_CACHE_SECONDS (a revoked key stops working within that window, or at once in the process that revoked it),
+# and last_used_at is written at most once a minute per key instead of committing on every request.
+_key_cache: dict[str, tuple[float, dict]] = {}
+_key_last_write: dict[uuid.UUID, float] = {}
+_key_lock = threading.Lock()
+
+
+def forget_api_key(key_hash: str) -> None:
+    with _key_lock:
+        _key_cache.pop(key_hash, None)
+
+
+def _verify_api_key(db: Session, key_hash: str) -> dict:
     from roados.modules.identity.models import ApiKey
     from roados.modules.organizations.models import Organization
 
-    key = db.execute(select(ApiKey).where(ApiKey.key_hash == hash_token(raw_key))).scalar_one_or_none()
-    now = datetime.now(UTC)
-    if key is None or key.revoked_at is not None or (key.expires_at and key.expires_at < now):
+    key = db.execute(select(ApiKey).where(ApiKey.key_hash == key_hash)).scalar_one_or_none()
+    if key is None or key.revoked_at is not None:
         raise NotAuthenticated("Invalid API key", code="API_KEY_INVALID")
     org = db.get(Organization, key.org_id)
     if org is None or org.status != "ACTIVE":
         raise PermissionDenied("API key organisation is not active", code="ORGANIZATION_NOT_ACTIVE")
-    key.last_used_at = now
-    db.commit()
-    return Principal(kind="API_KEY", api_key_id=key.id, org_id=org.id, org_type=OrgType(org.type),
-                     org_status=org.status, org_name=org.name, permissions=frozenset(key.scopes))
+    return {"api_key_id": key.id, "expires_at": key.expires_at, "org_id": org.id, "org_type": OrgType(org.type),
+            "org_status": org.status, "org_name": org.name, "permissions": frozenset(key.scopes)}
+
+
+def _load_api_key_principal(db: Session, raw_key: str) -> Principal:
+    from roados.modules.identity.models import ApiKey
+
+    key_hash = hash_token(raw_key)
+    ttl = get_settings().api_key_cache_seconds
+    mono = time.monotonic()
+    hit = _key_cache.get(key_hash) if ttl > 0 else None
+    if hit and hit[0] > mono:
+        k = hit[1]
+    else:
+        k = _verify_api_key(db, key_hash)
+        if ttl > 0:
+            with _key_lock:
+                if len(_key_cache) > 10_000:
+                    _key_cache.clear()
+                _key_cache[key_hash] = (mono + ttl, k)
+    now = datetime.now(UTC)
+    if k["expires_at"] and k["expires_at"] < now:
+        forget_api_key(key_hash)
+        raise NotAuthenticated("Invalid API key", code="API_KEY_INVALID")
+    if mono - _key_last_write.get(k["api_key_id"], -1e9) >= 60:
+        _key_last_write[k["api_key_id"]] = mono
+        db.execute(update(ApiKey).where(ApiKey.id == k["api_key_id"]).values(last_used_at=now))
+        db.commit()
+    return Principal(kind="API_KEY", api_key_id=k["api_key_id"], org_id=k["org_id"], org_type=k["org_type"],
+                     org_status=k["org_status"], org_name=k["org_name"], permissions=k["permissions"])
 
 
 def current_principal(

@@ -43,3 +43,14 @@ variable "redis_node_type" {
   type    = string
   default = "cache.t4g.micro"
 }
+
+variable "enable_msk" {
+  type        = bool
+  default     = false
+  description = "false = single in-cluster Redpanda (cheap, not durable - staging only); true = Amazon MSK."
+}
+variable "kafka_instance_type" {
+  type        = string
+  default     = "kafka.t3.small"
+  description = "MSK broker size (2 brokers in staging, one per AZ)."
+}

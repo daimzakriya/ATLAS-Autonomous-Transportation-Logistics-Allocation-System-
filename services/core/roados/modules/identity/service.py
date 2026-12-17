@@ -261,6 +261,9 @@ def revoke_api_key(db: Session, principal: Principal, key_id: uuid.UUID) -> None
     if key.revoked_at:
         raise Conflict("API key already revoked")
     key.revoked_at = _now()
+    from roados.platform.auth import forget_api_key
+
+    forget_api_key(key.key_hash)  # immediate in this process; other processes within API_KEY_CACHE_SECONDS
     audit(db, principal, "api_key.revoked", "api_key", key.id)
 
 

@@ -26,3 +26,6 @@ apps/web/playwright-report/
 Thumbs.db
 .idea/
 .vscode/
+
+# local database backups (scripts/db-backup.sh)
+backups/

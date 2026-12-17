@@ -118,7 +118,7 @@ def report(db: Session, p: Principal, *, category: str, description: str | None,
         from roados.modules.dispatch.models import Trip
 
         t = db.execute(select(Trip).where(Trip.driver_id == driver.id, Trip.status.in_(("IN_PROGRESS", "ACCEPTED")))
-                       .order_by(Trip.status == "IN_PROGRESS").limit(1)).scalars().first()
+                       .order_by((Trip.status == "IN_PROGRESS").desc(), Trip.planned_start_at).limit(1)).scalars().first()
         vid = vehicle_id or (t.vehicle_id if t else driver.assigned_vehicle_id)
         if vid is None:
             raise ValidationFailed("No vehicle is associated with you; specify vehicle_id")

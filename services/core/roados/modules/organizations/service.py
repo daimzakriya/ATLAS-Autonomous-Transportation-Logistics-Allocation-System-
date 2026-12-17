@@ -159,6 +159,8 @@ def update_member(db: Session, p: Principal, member_id: uuid.UUID, roles: list[s
         raise NotFound("Member not found")
     new_roles = _validate_roles(p.org_type, roles)  # type: ignore[arg-type]
     was_owner = any(r.role_code == Role.ORG_OWNER.value for r in member.roles)
+    if was_owner and Role.ORG_OWNER.value not in p.roles and not p.is_platform_admin:
+        raise PermissionDenied("Only an owner can change another owner's roles", code="OWNER_PROTECTED")
     if was_owner and Role.ORG_OWNER not in new_roles and _owner_count(db, org_id) <= 1:
         raise Conflict("An organisation must keep at least one owner", code="LAST_OWNER")
     if Role.ORG_OWNER in new_roles and Role.ORG_OWNER.value not in p.roles and not p.is_platform_admin:
@@ -174,7 +176,10 @@ def remove_member(db: Session, p: Principal, member_id: uuid.UUID) -> None:
     member = db.get(OrganizationMember, member_id)
     if member is None or member.org_id != org_id:
         raise NotFound("Member not found")
-    if any(r.role_code == Role.ORG_OWNER.value for r in member.roles) and _owner_count(db, org_id) <= 1:
+    is_owner = any(r.role_code == Role.ORG_OWNER.value for r in member.roles)
+    if is_owner and Role.ORG_OWNER.value not in p.roles and not p.is_platform_admin:
+        raise PermissionDenied("Only an owner can remove another owner", code="OWNER_PROTECTED")
+    if is_owner and _owner_count(db, org_id) <= 1:
         raise Conflict("An organisation must keep at least one owner", code="LAST_OWNER")
     member.status = "REMOVED"
     audit(db, p, "member.removed", "organization_member", member.id)

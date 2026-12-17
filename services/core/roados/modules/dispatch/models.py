@@ -48,6 +48,12 @@ class Trip(IdMixin, TimestampMixin, Base):
     __table_args__ = (
         Index("uq_trips_one_active_per_shipment", "shipment_id", unique=True,
               postgresql_where=text("status IN ('ASSIGNED','ACCEPTED','IN_PROGRESS','PAUSED')")),
+        # A driver drives, and a truck carries, one trip at a time. Reservations stop overlapping *plans*; these stop
+        # a second trip from starting while an overdue one is still running.
+        Index("uq_trips_one_running_per_driver", "driver_id", unique=True,
+              postgresql_where=text("status IN ('IN_PROGRESS','PAUSED')")),
+        Index("uq_trips_one_running_per_vehicle", "vehicle_id", unique=True,
+              postgresql_where=text("status IN ('IN_PROGRESS','PAUSED')")),
     )
 
 

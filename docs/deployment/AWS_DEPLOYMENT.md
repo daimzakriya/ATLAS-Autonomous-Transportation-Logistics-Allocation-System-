@@ -55,6 +55,28 @@ helm upgrade --install roados infrastructure/helm/roados -n roados -f infrastruc
   --set s3.bucket=<bucket> --set serviceAccount.annotations."eks\.amazonaws\.com/role-arn"=<app role> --atomic --wait
 ```
 
+### Staging vs production
+
+| | Staging (`envs/staging`, `values-aws.yaml`) | Production (`envs/production`, `+ values-production.yaml`) |
+|---|---|---|
+| Kafka | One in-cluster Redpanda pod (dev mode: no replication; cheap, not durable). `enable_msk = true` switches to MSK | Amazon MSK, 3 brokers in 3 AZs, TLS + SASL/SCRAM, replication 3, `min.insync.replicas` 2 |
+| PostgreSQL | RDS single-AZ, 3-day backups | RDS Multi-AZ, 14-day point-in-time restore, Performance Insights, deletion protection |
+| Redis | One node | Primary + replica, automatic failover |
+| Nodes | 2 × t3.medium Spot, public subnets | 3–12 × m6i.large on-demand, private subnets behind NAT |
+| App | 2 API, 2 tracking, 2 workers | 3+ API, 3+ tracking (HTTP) + 3 GPS consumers, 2 workers (leader-elected), simulator off |
+
+Production deploy:
+
+```bash
+helm upgrade --install roados infrastructure/helm/roados -n roados --atomic --timeout 10m \
+  -f infrastructure/helm/roados/values-aws.yaml -f infrastructure/helm/roados/values-production.yaml \
+  --set image.backend.tag=$SHA --set image.web.tag=$SHA
+```
+
+The app secret (synced from Secrets Manager) then also carries `KAFKA_BOOTSTRAP_SERVERS`, `KAFKA_SASL_USERNAME` and
+`KAFKA_SASL_PASSWORD`, written by Terraform from the MSK module. The services refuse to start in staging/production
+with development secrets. Backups and restores: `docs/operations/BACKUP_RESTORE.md`.
+
 ## 5. Rollback
 
 * Automatic: `--atomic` reverts a failed upgrade.

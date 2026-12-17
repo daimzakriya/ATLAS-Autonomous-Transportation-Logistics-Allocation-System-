@@ -27,7 +27,7 @@ spec:
         - name: tracking
           image: {{ include "roados.backendImage" . }}
           imagePullPolicy: {{ .Values.image.backend.pullPolicy }}
-          command: ["roados", "tracking", "--port", "8000"]
+          command: ["roados", "tracking", "--port", "8000", "--workers", {{ $c.workers | quote }}{{ if $c.separateConsumer }}, "--no-consumer"{{ end }}]
           env: {{- include "roados.env" . | nindent 12 }}
           ports: [{ name: http, containerPort: 8000 }]
           resources: {{- toYaml $c.resources | nindent 12 }}

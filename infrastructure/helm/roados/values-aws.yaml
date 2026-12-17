@@ -12,6 +12,8 @@ smtp: { host: email-smtp.ap-south-1.amazonaws.com, port: "587" }
 serviceAccount:
   annotations: { eks.amazonaws.com/role-arn: CHANGE_ME }
 devDataPlane: { enabled: false }
+# Staging keeps the single in-cluster Redpanda (cheap, not durable). Production: values-production.yaml (Amazon MSK).
+trustedProxyHops: 2              # ALB -> gateway -> API
 simulator: { enabled: true }
 ingress:
   className: alb

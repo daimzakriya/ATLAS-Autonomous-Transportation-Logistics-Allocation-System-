@@ -3,6 +3,11 @@ variable "vpc_id" { type = string }
 variable "subnet_ids" { type = list(string) }
 variable "allowed_security_group_ids" { type = list(string) }
 variable "node_type" { type = string }
+variable "replicas" {
+  type        = number
+  default     = 0
+  description = "Read replicas in other AZs; > 0 enables automatic failover (production)."
+}
 variable "tags" { type = map(string) }
 
 resource "aws_elasticache_subnet_group" "this" {
@@ -32,13 +37,15 @@ resource "aws_elasticache_replication_group" "this" {
   engine                     = "redis"
   engine_version             = "7.1"
   node_type                  = var.node_type
-  num_cache_clusters         = 1
+  num_cache_clusters         = 1 + var.replicas
   port                       = 6379
   subnet_group_name          = aws_elasticache_subnet_group.this.name
   security_group_ids         = [aws_security_group.redis.id]
   at_rest_encryption_enabled = true
   transit_encryption_enabled = true
-  automatic_failover_enabled = false
+  automatic_failover_enabled = var.replicas > 0
+  multi_az_enabled           = var.replicas > 0
+  snapshot_retention_limit   = var.replicas > 0 ? 7 : 0
   tags                       = var.tags
 }
 

@@ -403,7 +403,32 @@ def maintain_partitions() -> int:
 
 
 # ------------------------------------------------------------------------------------------ read models
+def latest_positions(vehicle_ids: list[uuid.UUID]) -> dict[uuid.UUID, dict | None]:
+    """Latest position for many vehicles in one Redis round trip (falls back per vehicle to the DB if Redis is down)."""
+    if not vehicle_ids:
+        return {}
+    try:
+        pipe = _redis().pipeline(transaction=False)
+        for v in vehicle_ids:
+            pipe.hget(f"vpos:{v}", "data")
+        raws = pipe.execute()
+    except Exception:  # noqa: BLE001
+        return {v: latest_position(v) for v in vehicle_ids}
+    now = _now()
+    out: dict[uuid.UUID, dict | None] = {}
+    for v, raw in zip(vehicle_ids, raws, strict=True):
+        if raw:
+            d = json.loads(raw)
+            d["age_seconds"] = int((now - datetime.fromisoformat(d["recorded_at"])).total_seconds())
+            out[v] = d
+        else:
+            out[v] = None
+    return out
+
+
 def fleet_positions(db: Session, org_id: uuid.UUID | None) -> list[dict]:
+    """Control-tower snapshot: one query for vehicles, one for their open trips (+ shipments/drivers), one Redis
+    pipeline for positions, regardless of fleet size."""
     from roados.modules.dispatch.models import Trip
     from roados.modules.drivers.models import Driver
     from roados.modules.fleet.models import Vehicle
@@ -413,26 +438,30 @@ def fleet_positions(db: Session, org_id: uuid.UUID | None) -> list[dict]:
     q = select(Vehicle, Organization.name).join(Organization, Organization.id == Vehicle.org_id)
     if org_id:
         q = q.where(Vehicle.org_id == org_id)
-    vehicles = db.execute(q).all()
-    trips = {t.vehicle_id: t for t in db.execute(select(Trip).where(
-        Trip.status.in_(("ASSIGNED", "ACCEPTED", "IN_PROGRESS", "PAUSED")))).scalars()}
+    vehicles = db.execute(q.order_by(Vehicle.fleet_code)).all()
+    ids = [v.id for v, _ in vehicles]
+    rows = db.execute(
+        select(Trip, Shipment, Driver)
+        .join(Shipment, Shipment.id == Trip.shipment_id)
+        .outerjoin(Driver, Driver.id == Trip.driver_id)
+        .where(Trip.vehicle_id.in_(ids), Trip.status.in_(("ASSIGNED", "ACCEPTED", "IN_PROGRESS", "PAUSED")))
+    ).all() if ids else []
+    trips = {t.vehicle_id: (t, s, d) for t, s, d in rows}
+    positions = latest_positions(ids)
     out = []
     for v, org_name in vehicles:
-        pos = latest_position(v.id)
-        trip = trips.get(v.id)
         item: dict[str, Any] = {"vehicle_id": v.id, "fleet_code": v.fleet_code, "registration_number": v.registration_number,
                                 "category": v.category, "status": v.status, "org_id": v.org_id, "org_name": org_name,
-                                "position": pos, "home_location": to_latlon(v.home_location), "trip": None}
-        if trip is not None:
-            s = db.get(Shipment, trip.shipment_id)
-            d = db.get(Driver, trip.driver_id)
+                                "position": positions.get(v.id), "home_location": to_latlon(v.home_location), "trip": None}
+        if v.id in trips:
+            trip, s, d = trips[v.id]
             item["trip"] = {"id": trip.id, "reference": trip.reference, "status": trip.status, "eta_at": trip.eta_at,
                             "eta_basis": trip.eta_basis, "progress_pct": trip.progress_pct,
                             "delay_minutes": trip.delay_minutes, "driver": d.full_name if d else None,
-                            "shipment_reference": s.reference if s else None, "shipment_status": s.status if s else None,
-                            "pickup_city": s.pickup_city if s else None, "delivery_city": s.delivery_city if s else None,
-                            "pickup_location": to_latlon(s.pickup_location) if s else None,
-                            "delivery_location": to_latlon(s.delivery_location) if s else None}
+                            "shipment_reference": s.reference, "shipment_status": s.status,
+                            "pickup_city": s.pickup_city, "delivery_city": s.delivery_city,
+                            "pickup_location": to_latlon(s.pickup_location),
+                            "delivery_location": to_latlon(s.delivery_location)}
         out.append(item)
     return out
 

@@ -36,22 +36,27 @@ environment.
 
 ## Test results (this environment)
 
+Latest full verification: 2026-12-17, after the pre-launch review (`docs/review/TECHNICAL_REVIEW.md`).
+
 | Suite | Result |
 |---|---|
-| Backend pytest (real PostGIS, Redis, S3, SMTP, Redpanda) | **49 passed** |
-| Web unit tests (Vitest) | **7 passed** |
-| Playwright E2E against the container stack | **5 passed, 1 skipped** (no in-transit shipment for that shipper at the time) |
-| Scenario runner (scenarios 1–5) against the Kafka stack | **5 / 5 pass** |
+| Backend pytest (real PostGIS, Redis, S3, SMTP, Redpanda) | **69 passed** |
+| Web unit tests (Vitest) | **10 passed** |
+| Playwright E2E against the container stack (desktop + mobile driver) | **6 passed** |
+| Scenario runner (scenarios 1–5) against the Kafka stack | **5 / 5 pass** (re-runnable: cleans up its own trips) |
+| Load test: 40 dispatchers + 400 GPS devices (75 fixes/s) | **all p95 objectives met** (GPS ingest p95 100 ms) |
+| Restore drill (backup → new database, row counts compared) | pass |
 | `alembic check` (models vs migrations) | clean |
-| `ruff` / `tsc -b` / `vite build` | clean |
-| `helm lint` (kind + AWS values) / kubeconform (31 resources, k8s 1.30) | pass / 31 valid |
-| `terraform validate` (staging) | valid |
+| `ruff` / `tsc -b` / `vite build` | clean (web build runs in a container: Windows Application Control blocks Rollup's native module on this PC) |
+| `helm lint` (local, staging, production) / kubeconform (production render) | pass / 20 valid |
+| `terraform validate` (staging, production) | valid |
 | Failure drill A (kill tracking container) | restarted healthy in ~12 s, ingestion continued, lag 0 |
 
 Bugs found and fixed while verifying: extracted tracking service failed to map cross-module foreign keys (now
 covered by a standalone-boot test); nginx gateway kept stale upstream IPs after container recreation; simulated payment
 status exceeded its column; refunds wrongly re-opened settled invoices; simulator could not reclaim runs after a crash;
-simulations could be started for broken-down trucks.
+simulations could be started for broken-down trucks. The review fixed a further 20 findings (rate-limit spoofing, GPS
+throughput, GPS loss on failed batches, worker HA, two running trips per driver, and more).
 
 ## Partially implemented
 

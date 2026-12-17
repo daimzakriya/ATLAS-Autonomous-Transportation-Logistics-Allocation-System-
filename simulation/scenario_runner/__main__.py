@@ -135,6 +135,38 @@ def book_and_dispatch(api: str, shipper: User, carrier: User, label: str, prefer
     return s, trip, driver_for(api, carrier, did)
 
 
+def finish_trip(api: str, ops: _User, trip_id: str) -> None:
+    """Release a scenario trip's truck and driver: cancel it if no cargo is on board, otherwise resolve any open
+    incident and drive it to delivery with proof of delivery. Keeps re-runs from exhausting the demo fleet."""
+    t = ops.get(f"/trips/{trip_id}")
+    if t["status"] not in ("ASSIGNED", "ACCEPTED", "IN_PROGRESS", "PAUSED"):
+        return
+    r = ops.c.post(f"/trips/{trip_id}/cancel", json={"reason": "Scenario cleanup"})
+    if r.status_code == 200:
+        return
+    for inc in ops.get("/incidents"):
+        if inc["trip_id"] == trip_id and inc["status"] not in ("RESOLVED", "CLOSED"):
+            ops.post(f"/incidents/{inc['id']}/resolve", {"resolution": "OTHER", "note": "Scenario cleanup"})
+    drv = driver_for(api, ops, t["driver_id"])
+    if t["status"] == "ACCEPTED":
+        drv.c.post(f"/trips/{trip_id}/start")
+    for st in ["ARRIVED_AT_PICKUP", "LOADING", "PICKED_UP", "IN_TRANSIT", "ARRIVED_AT_DESTINATION", "UNLOADING", "DELIVERED"]:
+        drv.c.post(f"/trips/{trip_id}/progress", json={"status": st})  # steps already passed are refused; that's fine
+    drv.c.post(f"/trips/{trip_id}/pod", data={"received_by_name": "Scenario receiver"})
+
+
+def cleanup_previous(api: str) -> int:
+    """Close scenario trips left running by earlier (or interrupted) runs."""
+    ops = User(api, "dispatcher@indus.roados.demo")
+    n = 0
+    for status in ("IN_PROGRESS", "PAUSED", "ACCEPTED", "ASSIGNED"):
+        for t in ops.get("/trips", status=status):
+            if t["shipment"]["pickup_address"].startswith("Scenario dock"):
+                finish_trip(api, ops, t["id"])
+                n += 1
+    return n
+
+
 # ------------------------------------------------------------------------------------------------- scenarios
 def standard_delivery(api: str) -> None:
     shipper, carrier, ops = User(api, "logistics@blue.roados.demo"), User(api, "owner@indus.roados.demo"), User(api, "dispatcher@indus.roados.demo")
@@ -219,6 +251,7 @@ def breakdown(api: str) -> None:
     tl = [e["title"] for e in carrier.get(f"/shipments/{s['id']}/timeline")]
     check(any("Incident" in t for t in tl), "timeline should record the incident")
     step(13, f"Trip history records the incident ({sum('INC-' in t for t in tl)} roadside timeline entries)")
+    finish_trip(api, carrier, trip["id"])
 
 
 def _provider_email(name: str) -> str:
@@ -275,6 +308,41 @@ def maintenance(api: str) -> None:
     step(7, "Vehicle available again")
 
 
+def _detour(route: list, latest: dict | None) -> tuple[list[tuple[float, float]], datetime]:
+    """Seven points ~5 km to the side of the planned road route (perpendicular to its direction, and checked to be
+    >= 3 km from every route vertex, since real roads curve), plus a first timestamp after the truck's latest fix."""
+    import math
+
+    i = min(20, len(route) - 1)
+    j = min(i + 60, len(route) - 1)
+    (la0, lo0), (la1, lo1) = route[i], route[j]
+    k = math.cos(math.radians(la0))
+    dx, dy = (lo1 - lo0) * k, la1 - la0
+    norm = math.hypot(dx, dy) or 1.0
+
+    def dist_m(a: tuple[float, float], b: list) -> float:
+        return math.hypot((a[0] - b[0]) * 111_320, (a[1] - b[1]) * 111_320 * k)
+
+    best: list[tuple[float, float]] = []
+    for sign in (1, -1):
+        px, py = -dy / norm * sign, dx / norm * sign  # unit vector perpendicular to the road direction
+        pts = [(la0 + py * 0.045 + (la1 - la0) * t / 20, lo0 + px * 0.045 / k + (lo1 - lo0) * t / 20) for t in range(7)]
+        clearance = min(dist_m(p, c) for p in pts for c in route[:: max(1, len(route) // 400)])
+        if clearance >= 3000:
+            best = pts
+            break
+    check(bool(best), "could not place a detour 3 km away from the planned route")
+    first = now() - timedelta(seconds=240)
+    if latest:
+        seen = datetime.fromisoformat(latest["recorded_at"].replace("Z", "+00:00"))
+        if seen >= first:
+            wait = (seen - first).total_seconds() + 2
+            print(f"     (truck reported GPS {int((now() - seen).total_seconds())} s ago; waiting {wait:.0f} s)", flush=True)
+            time.sleep(wait)
+            first = now() - timedelta(seconds=240)
+    return best, first
+
+
 def route_deviation(api: str) -> None:
     shipper, owner, ops = User(api, "logistics@green.roados.demo"), User(api, "owner@indus.roados.demo"), User(api, "dispatcher@indus.roados.demo")
     s, trip, drv = book_and_dispatch(api, shipper, owner, "rd", prefer_no_gps=True)
@@ -283,11 +351,10 @@ def route_deviation(api: str) -> None:
     for st in ["ARRIVED_AT_PICKUP", "LOADING", "PICKED_UP", "IN_TRANSIT"]:
         drv.post(f"/trips/{trip['id']}/progress", {"status": st})
     step(1, f"{trip['vehicle']['fleet_code']} began its planned journey ({trip['reference']})")
-    base = trip["routes"][0]["coordinates"][3]
+    off, first_ts = _detour(trip["routes"][0]["coordinates"], ops.get(f"/tracking/vehicles/{trip['vehicle_id']}")["position"])
     key = sim_key(api, owner)
-    off = [(base[0] + 0.04 + i * 0.002, base[1] + 0.04) for i in range(7)]
-    # current, increasing timestamps (older points would be treated as late arrivals and not analysed)
-    pts = [{"vehicle_id": trip["vehicle_id"], "lat": a, "lon": b, "recorded_at": (now() - timedelta(seconds=40 * (6 - i))).isoformat(),
+    # timestamps after the truck's latest fix (older points are stored as late arrivals and not analysed)
+    pts = [{"vehicle_id": trip["vehicle_id"], "lat": a, "lon": b, "recorded_at": (first_ts + timedelta(seconds=40 * i)).isoformat(),
             "accuracy_m": 10, "source": "SIMULATED"} for i, (a, b) in enumerate(off)]
     r = httpx.post(f"{api}/api/v1/tracking/locations", json={"points": pts}, headers={"X-API-Key": key}, timeout=30)
     check(r.status_code == 202 and r.json()["accepted"] == len(pts), f"GPS rejected: {r.text[:200]}")
@@ -304,6 +371,7 @@ def route_deviation(api: str) -> None:
     audit = owner.get("/audit-logs", action="trip.rerouted", entity_id=trip["id"])
     check(len(audit) == 1, "audit entry expected")
     step(8, f"Audit history retained ({audit[0]['action']} by {audit[0]['actor']})")
+    finish_trip(api, ops, trip["id"])
 
 
 SCENARIOS = {"standard-delivery": standard_delivery, "breakdown": breakdown, "marketplace": marketplace,
@@ -316,6 +384,8 @@ def main() -> None:
     ap.add_argument("--api", default=os.environ.get("ROADOS_API_URL", "http://localhost:8080"))
     args = ap.parse_args()
     failed = 0
+    if (n := cleanup_previous(args.api)):
+        print(f"(closed {n} scenario trip(s) left running by earlier runs)")
     for name in (SCENARIOS if args.scenario == "all" else [args.scenario]):
         print(f"\n== Scenario: {name}")
         t0 = time.time()

@@ -60,4 +60,5 @@ class NotificationDeliveryAttempt(IdMixin, TimestampMixin, Base):
     __table_args__ = (
         UniqueConstraint("notification_id", "channel"),
         Index("ix_notification_delivery_due", "next_attempt_at", postgresql_where=text("status IN ('PENDING','FAILED')")),
+        Index("ix_notification_delivery_done", "updated_at", postgresql_where=text("status IN ('SENT','FAILED')")),
     )

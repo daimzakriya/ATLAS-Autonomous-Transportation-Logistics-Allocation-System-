@@ -4,12 +4,13 @@ import {
   Activity, AlertTriangle, BarChart3, Bell, Building2, ClipboardList, FileText, Gauge, LifeBuoy, LogOut, Map as MapIcon,
   Package, PlusCircle, Radio, Route, ScrollText, Settings, ShieldCheck, Store, Truck, Users, Wallet, Wrench,
 } from "lucide-react";
-import { useState, type ReactNode } from "react";
-import { Link, NavLink, Outlet, useNavigate } from "react-router-dom";
+import { Suspense, useState, type ReactNode } from "react";
+import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
+import { ErrorBoundary } from "../components/ErrorBoundary";
 import { api, post } from "../lib/api";
 import { useAuth } from "../lib/auth";
 import { ago } from "../lib/format";
-import { Badge } from "../components/ui";
+import { Badge, Loading } from "../components/ui";
 
 type Item = { to: string; label: string; icon: ReactNode; perm?: string };
 
@@ -112,6 +113,7 @@ function SimulationBanner() {
 
 export function AppShell() {
   const { me, org, can, switchOrg, logout } = useAuth();
+  const location = useLocation();
   const items = navFor(me?.active_org_type, can);
   return (
     <div className="flex min-h-screen">
@@ -162,7 +164,10 @@ export function AppShell() {
             Your organisation is awaiting verification by a RoadOS administrator. You can set up your account; marketplace and operations unlock once approved.
           </div>
         )}
-        <main className="min-w-0 flex-1 p-4 lg:p-6"><Outlet /></main>
+        <main className="min-w-0 flex-1 p-4 lg:p-6">
+          {/* per-page boundary: a crash on one screen keeps the navigation usable; it resets on navigation */}
+          <ErrorBoundary key={location.pathname}><Suspense fallback={<Loading />}><Outlet /></Suspense></ErrorBoundary>
+        </main>
       </div>
     </div>
   );

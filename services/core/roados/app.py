@@ -63,8 +63,10 @@ def _base_app(service: str, title: str, description: str) -> FastAPI:
             log.warning("object_storage_unavailable", extra={"error": repr(e)})
         yield
 
+    public_docs = not settings.is_production  # the OpenAPI spec is published in docs/api instead
     app = FastAPI(title=title, version=__version__, description=description, lifespan=lifespan,
-                  docs_url="/api/docs", redoc_url="/api/redoc", openapi_url="/api/openapi.json")
+                  docs_url="/api/docs" if public_docs else None, redoc_url="/api/redoc" if public_docs else None,
+                  openapi_url="/api/openapi.json" if public_docs else None)
     app.add_middleware(CORSMiddleware, allow_origins=settings.cors_origins, allow_credentials=True,
                        allow_methods=["*"], allow_headers=["*"], expose_headers=["X-Correlation-ID", "Idempotency-Replayed"])
     install_observability(app, service)

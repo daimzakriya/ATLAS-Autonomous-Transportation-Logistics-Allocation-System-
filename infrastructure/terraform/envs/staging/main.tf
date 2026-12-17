@@ -53,6 +53,17 @@ module "redis" {
   tags                       = local.tags
 }
 
+module "msk" {
+  count                      = var.enable_msk ? 1 : 0
+  source                     = "../../modules/msk"
+  name                       = var.name
+  vpc_id                     = module.network.vpc_id
+  subnet_ids                 = module.network.private_subnet_ids
+  allowed_security_group_ids = [module.eks.cluster_security_group_id]
+  broker_instance_type       = var.kafka_instance_type
+  tags                       = local.tags
+}
+
 module "s3" {
   source      = "../../modules/s3"
   bucket_name = "${var.name}-documents-${data.aws_caller_identity.me.account_id}"
@@ -66,11 +77,14 @@ module "ecr" {
 }
 
 module "secrets" {
-  source       = "../../modules/secrets"
-  name         = var.name
-  database_url = "postgresql+psycopg://${module.rds.username}:${module.rds.password}@${module.rds.endpoint}:${module.rds.port}/roados?sslmode=require"
-  redis_url    = module.redis.url
-  tags         = local.tags
+  source          = "../../modules/secrets"
+  name            = var.name
+  database_url    = "postgresql+psycopg://${module.rds.username}:${module.rds.password}@${module.rds.endpoint}:${module.rds.port}/roados?sslmode=require"
+  redis_url       = module.redis.url
+  kafka_bootstrap = var.enable_msk ? module.msk[0].bootstrap_brokers : ""
+  kafka_username  = var.enable_msk ? module.msk[0].username : ""
+  kafka_password  = var.enable_msk ? module.msk[0].password : ""
+  tags            = local.tags
 }
 
 module "iam" {

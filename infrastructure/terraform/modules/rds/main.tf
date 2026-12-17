@@ -9,6 +9,10 @@ variable "allocated_storage" { type = number }
 variable "multi_az" { type = bool }
 variable "backup_retention_days" { type = number }
 variable "deletion_protection" { type = bool }
+variable "performance_insights" {
+  type    = bool
+  default = false
+}
 variable "tags" { type = map(string) }
 
 resource "aws_db_subnet_group" "this" {
@@ -69,7 +73,7 @@ resource "aws_db_instance" "this" {
   deletion_protection          = var.deletion_protection
   skip_final_snapshot          = !var.deletion_protection
   final_snapshot_identifier    = var.deletion_protection ? "${var.name}-final" : null
-  performance_insights_enabled = false
+  performance_insights_enabled = var.performance_insights
   auto_minor_version_upgrade   = true
   tags                         = var.tags
 }

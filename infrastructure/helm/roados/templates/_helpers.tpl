@@ -12,7 +12,19 @@ helm.sh/chart: {{ .Chart.Name }}-{{ .Chart.Version }}
 {{- define "roados.env" -}}
 - { name: ROADOS_ENV, value: {{ .Values.env | quote }} }
 - { name: EVENT_BUS, value: {{ .Values.eventBus | quote }} }
-- { name: KAFKA_BOOTSTRAP_SERVERS, value: {{ .Values.kafkaBootstrap | quote }} }
+{{- if .Values.kafka.fromSecret }}
+- name: KAFKA_BOOTSTRAP_SERVERS
+  valueFrom: { secretKeyRef: { name: {{ include "roados.secretName" . }}, key: KAFKA_BOOTSTRAP_SERVERS } }
+- name: KAFKA_SASL_USERNAME
+  valueFrom: { secretKeyRef: { name: {{ include "roados.secretName" . }}, key: KAFKA_SASL_USERNAME } }
+- name: KAFKA_SASL_PASSWORD
+  valueFrom: { secretKeyRef: { name: {{ include "roados.secretName" . }}, key: KAFKA_SASL_PASSWORD } }
+{{- else }}
+- { name: KAFKA_BOOTSTRAP_SERVERS, value: {{ .Values.kafka.bootstrap | quote }} }
+{{- end }}
+- { name: KAFKA_SECURITY_PROTOCOL, value: {{ .Values.kafka.securityProtocol | quote }} }
+- { name: KAFKA_REPLICATION_FACTOR, value: {{ .Values.kafka.replicationFactor | quote }} }
+- { name: TRUSTED_PROXY_HOPS, value: {{ .Values.trustedProxyHops | quote }} }
 - { name: PUBLIC_WEB_URL, value: {{ .Values.publicWebUrl | quote }} }
 - { name: S3_ENDPOINT_URL, value: {{ .Values.s3.endpointUrl | quote }} }
 - { name: S3_BUCKET, value: {{ .Values.s3.bucket | quote }} }

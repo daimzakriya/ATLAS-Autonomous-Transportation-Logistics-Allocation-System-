@@ -1,0 +1,34 @@
+# Production overlay, applied on top of values-aws.yaml:
+#   helm upgrade --install roados infrastructure/helm/roados -n roados \
+#     -f infrastructure/helm/roados/values-aws.yaml -f infrastructure/helm/roados/values-production.yaml
+# Requires terraform/envs/production (Amazon MSK, Multi-AZ RDS, Redis with failover).
+env: production
+publicWebUrl: https://roados.example.com
+
+# Amazon MSK: TLS + SASL/SCRAM, bootstrap and credentials synced into the app secret from Secrets Manager.
+redpanda: { enabled: false }
+kafka:
+  fromSecret: true
+  securityProtocol: SASL_SSL
+  replicationFactor: 3
+
+# ALB -> gateway -> API: two proxies append to X-Forwarded-For.
+trustedProxyHops: 2
+
+simulator: { enabled: false }      # no simulated GPS in production
+
+api:
+  replicas: 3
+  hpa: { enabled: true, min: 3, max: 12, cpu: 65 }
+  pdb: { enabled: true, minAvailable: 2 }
+tracking:
+  replicas: 3
+  workers: 2
+  separateConsumer: true
+  consumer: { replicas: 3, resources: { requests: { cpu: 250m, memory: 384Mi }, limits: { cpu: "2", memory: 768Mi } } }
+  hpa: { enabled: true, min: 3, max: 16, cpu: 60 }
+  pdb: { enabled: true, minAvailable: 2 }
+worker:
+  replicas: 2
+web:
+  replicas: 3

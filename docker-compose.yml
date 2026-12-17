@@ -24,6 +24,7 @@ x-app-env: &app-env
   OSRM_URL: ${OSRM_URL:-}
   OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}  # e.g. http://jaeger:4318 with the observability profile
   PUBLIC_WEB_URL: http://localhost:8080
+  RATE_LIMIT_ENABLED: ${RATE_LIMIT_ENABLED:-true}  # set false only for load tests from a single client IP
 
 services:
   postgres:
@@ -116,7 +117,7 @@ services:
     profiles: ["app"]
     image: roados/backend:local
     environment: *app-env
-    command: ["roados", "tracking", "--port", "8000"]
+    command: ["roados", "tracking", "--port", "8000", "--workers", "2"]
     restart: unless-stopped
     depends_on:
       migrate: { condition: service_completed_successfully }

@@ -75,6 +75,22 @@ def configure_tracing(app: FastAPI | None, service: str) -> None:
         FastAPIInstrumentor.instrument_app(app, excluded_urls="health,metrics")
 
 
+def client_ip(request: Request) -> str | None:
+    """The caller's address as seen by the outermost trusted proxy.
+
+    Each trusted proxy appends the address it received the request from, so with N trusted hops the client is the
+    N-th entry from the right. Entries further left were supplied by the client and are ignored (they would let
+    anyone pick their own rate-limit bucket or forge audit-log addresses)."""
+    peer = request.client.host if request.client else None
+    hops = get_settings().trusted_proxy_hops
+    if hops <= 0:
+        return peer
+    chain = [p.strip() for p in request.headers.get("X-Forwarded-For", "").split(",") if p.strip()]
+    if len(chain) >= hops:
+        return chain[-hops]
+    return chain[0] if chain else peer
+
+
 class RequestContextMiddleware(BaseHTTPMiddleware):
     """Correlation ID in/out, request metadata for audit logs, per-route metrics, rate limiting."""
 
@@ -89,8 +105,7 @@ class RequestContextMiddleware(BaseHTTPMiddleware):
         except ValueError:
             cid = str(uuid.uuid4())
         set_correlation_id(cid)
-        ip = request.headers.get("X-Forwarded-For", "").split(",")[0].strip() or (
-            request.client.host if request.client else None)
+        ip = client_ip(request)
         request_meta.set({"ip": ip, "ua": request.headers.get("User-Agent")})
 
         limited = _rate_limited(request, ip)
@@ -112,20 +127,41 @@ class RequestContextMiddleware(BaseHTTPMiddleware):
         return response
 
 
+# Endpoints that check a credential or send mail: the strict per-IP limit (brute force / enumeration / mail bombing).
+CREDENTIAL_PATHS = ("/api/v1/auth/login", "/api/v1/auth/register", "/api/v1/auth/password-reset/",
+                    "/api/v1/auth/verify-email", "/api/v1/auth/resend-verification", "/api/v1/invitations/accept")
+
+
+def _rate_key(request: Request, ip: str | None) -> tuple[str, int]:
+    """Bucket and limit for a request. Signed-in traffic is limited per credential, not per IP: offices and mobile
+    carriers (CGNAT) put many legitimate users behind one address. A forged token still lands in its own bucket,
+    but it is rejected by signature verification before touching the database."""
+    import hashlib
+
+    s = get_settings()
+    path = request.url.path
+    if path.startswith(CREDENTIAL_PATHS):
+        return f"auth:{ip}", s.auth_rate_limit_per_minute
+    api_key = request.headers.get("X-API-Key")
+    if api_key:
+        return "key:" + hashlib.sha256(api_key.encode()).hexdigest()[:24], s.rate_limit_per_minute * 20
+    authz = request.headers.get("Authorization", "")
+    if authz.lower().startswith("bearer "):
+        return "tok:" + hashlib.sha256(authz.encode()).hexdigest()[:24], s.rate_limit_per_minute
+    return f"ip:{ip}", s.rate_limit_per_minute
+
+
 def _rate_limited(request: Request, ip: str | None) -> Response | None:
-    """Fixed one-minute window per client IP (stricter for /auth). Fails open if Redis is unavailable."""
+    """Fixed one-minute window per bucket (see _rate_key). Fails open if Redis is unavailable."""
     s = get_settings()
     if not s.rate_limit_enabled or s.roados_env == "test" or request.url.path.startswith(("/health", "/metrics")):
         return None
-    is_auth = request.url.path.startswith("/api/v1/auth/")
-    limit = s.auth_rate_limit_per_minute if is_auth else s.rate_limit_per_minute
-    if request.headers.get("X-API-Key"):
-        limit = limit * 20  # telematics batches from one gateway IP
+    bucket, limit = _rate_key(request, ip)
     try:
         from roados.platform.redis_client import get_redis
 
         window = int(time.time() // 60)
-        key = f"rl:{'auth' if is_auth else 'api'}:{ip}:{window}"
+        key = f"rl:{bucket}:{window}"
         r = get_redis()
         pipe = r.pipeline()
         pipe.incr(key)
@@ -136,7 +172,7 @@ def _rate_limited(request: Request, ip: str | None) -> Response | None:
     if count > limit:
         from fastapi.responses import JSONResponse
 
-        return JSONResponse(status_code=429, headers={"Retry-After": "60"}, content={
+        return JSONResponse(status_code=429, headers={"Retry-After": str(60 - int(time.time()) % 60)}, content={
             "error": {"code": "RATE_LIMITED", "message": "Too many requests, slow down", "details": {}},
             "correlation_id": get_correlation_id()})
     return None

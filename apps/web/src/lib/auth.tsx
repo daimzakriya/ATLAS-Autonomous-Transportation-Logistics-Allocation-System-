@@ -12,7 +12,7 @@ export type Me = {
   permissions: string[];
 };
 
-type Ctx = { me: Me | undefined; loading: boolean; can: (p: string) => boolean; org: Membership | undefined; switchOrg: (id: string) => void; logout: () => void };
+type Ctx = { me: Me | undefined; loading: boolean; error: unknown; retry: () => void; can: (p: string) => boolean; org: Membership | undefined; switchOrg: (id: string) => void; logout: () => void };
 const AuthCtx = createContext<Ctx>(null as any);
 
 export function useSession() {
@@ -22,13 +22,20 @@ export function useSession() {
 export function AuthProvider({ children }: { children: ReactNode }) {
   const session = useSession();
   const qc = useQueryClient();
-  const q = useQuery({ queryKey: ["me", session?.orgId, !!session], queryFn: () => api<Me>("/auth/me"), enabled: !!session, retry: false });
+  // Retry transient failures (network, 5xx, 429) a few times; a 401 signs the user out via the API client.
+  const q = useQuery({
+    queryKey: ["me", session?.orgId, !!session], queryFn: () => api<Me>("/auth/me"), enabled: !!session,
+    retry: (n, e: any) => e?.status !== 401 && e?.status !== 403 && n < 3,
+    retryDelay: (n, e: any) => (e?.status === 429 ? 15000 : 1000 * 2 ** n),
+  });
   useEffect(() => {
     if (q.data && session && !session.orgId && q.data.active_org_id) auth.setOrg(q.data.active_org_id);
   }, [q.data, session]);
   const value: Ctx = {
     me: session ? q.data : undefined,
     loading: !!session && q.isLoading,
+    error: session ? q.error : null,
+    retry: () => void q.refetch(),
     can: (p) => !!q.data?.permissions.includes(p),
     org: q.data?.memberships.find((m) => m.org_id === q.data?.active_org_id),
     switchOrg: (id) => {

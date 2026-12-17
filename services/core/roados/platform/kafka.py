@@ -40,17 +40,32 @@ def all_event_topics() -> list[str]:
     return sorted({topic_for(e) for e in CATALOG})
 
 
+def client_config(**extra: object) -> dict:
+    """Connection settings shared by every Kafka client: PLAINTEXT locally, SASL_SSL/SCRAM on Amazon MSK."""
+    s = get_settings()
+    cfg: dict = {"bootstrap.servers": s.kafka_bootstrap_servers, "security.protocol": s.kafka_security_protocol}
+    if s.kafka_security_protocol == "SASL_SSL":
+        cfg |= {"sasl.mechanism": s.kafka_sasl_mechanism, "sasl.username": s.kafka_sasl_username,
+                "sasl.password": s.kafka_sasl_password}
+    return cfg | extra
+
+
 @lru_cache
 def producer() -> Producer:
-    return Producer({"bootstrap.servers": get_settings().kafka_bootstrap_servers, "enable.idempotence": True,
-                     "acks": "all", "linger.ms": 5, "client.id": f"roados-{socket.gethostname()}"})
+    return Producer(client_config(**{"enable.idempotence": True, "acks": "all", "linger.ms": 5,
+                                     "client.id": f"roados-{socket.gethostname()}"}))
 
 
 def ensure_topics() -> None:
-    admin = AdminClient({"bootstrap.servers": get_settings().kafka_bootstrap_servers})
+    s = get_settings()
+    admin = AdminClient(client_config())
     wanted = [*all_event_topics(), raw_topic(), dlq_topic()]
     existing = set(admin.list_topics(timeout=10).topics)
-    new = [NewTopic(t, num_partitions=6 if t == raw_topic() else 3, replication_factor=1) for t in wanted if t not in existing]
+    new = [NewTopic(t, num_partitions=s.kafka_raw_partitions if t == raw_topic() else s.kafka_event_partitions,
+                    replication_factor=s.kafka_replication_factor,
+                    # acks=all must survive one broker being down: 2 in-sync of 3, 1 of 1-2
+                    config={"min.insync.replicas": "2" if s.kafka_replication_factor >= 3 else "1"})
+           for t in wanted if t not in existing]
     if new:
         for t, f in admin.create_topics(new).items():
             try:
@@ -121,9 +136,8 @@ class ConsumerGroup(threading.Thread):
         self.group, self.stop = name, stop
 
     def run(self) -> None:
-        c = Consumer({"bootstrap.servers": get_settings().kafka_bootstrap_servers,
-                      "group.id": f"{_prefix()}.{self.group}", "enable.auto.commit": False,
-                      "auto.offset.reset": "earliest", "max.poll.interval.ms": 300000})
+        c = Consumer(client_config(**{"group.id": f"{_prefix()}.{self.group}", "enable.auto.commit": False,
+                                      "auto.offset.reset": "earliest", "max.poll.interval.ms": 300000}))
         c.subscribe(all_event_topics())
         last_lag = 0.0
         while not self.stop.is_set():
@@ -154,18 +168,19 @@ class ConsumerGroup(threading.Thread):
 
 
 class RawPointsConsumer(threading.Thread):
-    """Tracking service: batch-consumes raw GPS points, persists and analyses them."""
+    """Tracking service: batch-consumes raw GPS points, persists and analyses them.
+
+    Offsets are committed only after a batch is stored. If a batch fails, every partition in it is rewound (so no
+    point is skipped by the next commit) and the batch is retried point by point: points that still fail on their
+    own are dead-lettered, so one malformed or poisonous point cannot stall tracking for the whole fleet."""
 
     def __init__(self, stop: threading.Event):
         super().__init__(name="consumer-tracking-raw", daemon=True)
         self.stop = stop
 
     def run(self) -> None:
-        from roados.modules.tracking.service import GpsPoint, process_points
-
-        c = Consumer({"bootstrap.servers": get_settings().kafka_bootstrap_servers,
-                      "group.id": f"{_prefix()}.tracking-ingest", "enable.auto.commit": False,
-                      "auto.offset.reset": "earliest"})
+        c = Consumer(client_config(**{"group.id": f"{_prefix()}.tracking-ingest", "enable.auto.commit": False,
+                                      "auto.offset.reset": "earliest"}))
         c.subscribe([raw_topic()])
         last_lag = 0.0
         while not self.stop.is_set():
@@ -176,16 +191,58 @@ class RawPointsConsumer(threading.Thread):
             good = [m for m in msgs if not m.error()]
             if not good:
                 continue
-            try:
-                process_points([GpsPoint.from_json(json.loads(m.value())) for m in good])
+            if handle_raw_batch(good):
                 c.commit(asynchronous=False)
-            except Exception:  # noqa: BLE001 - do not commit; the batch is re-consumed after restart/rebalance
-                log.exception("raw_points_batch_failed")
-                for m in good:
-                    c.seek(TopicPartition(m.topic(), m.partition(), m.offset()))
-                    break
+            else:
+                rewind(c, good)
                 time.sleep(2)
         c.close()
+
+
+def handle_raw_batch(msgs: list) -> bool:
+    """Store a batch; on failure fall back to one point at a time and dead-letter the points that fail alone.
+    Returns False only when nothing could be recorded (e.g. the database is down) and the batch must be re-read."""
+    from roados.modules.tracking.service import GpsPoint, process_points
+
+    try:
+        process_points([GpsPoint.from_json(json.loads(m.value())) for m in msgs])
+        return True
+    except Exception:  # noqa: BLE001
+        log.exception("raw_points_batch_failed", extra={"size": len(msgs)})
+    stored = poisoned = 0
+    for m in msgs:
+        try:
+            process_points([GpsPoint.from_json(json.loads(m.value()))])
+            stored += 1
+        except Exception as e:  # noqa: BLE001
+            if not _is_poison(e):
+                return False  # infrastructure failure: re-read the whole batch later
+            poisoned += 1
+            metrics.GPS_POINTS.labels("?", "dead_lettered").inc()
+            producer().produce(dlq_topic(), key=m.key(), value=m.value(),
+                               headers={"source_topic": m.topic(), "error": repr(e)[:500]})
+    producer().flush(5)
+    log.warning("raw_points_batch_split", extra={"stored": stored, "dead_lettered": poisoned})
+    return True
+
+
+def _is_poison(e: Exception) -> bool:
+    """Errors caused by the point itself (bad JSON/fields/values) rather than by the database or Redis."""
+    from sqlalchemy.exc import DataError, IntegrityError, OperationalError
+
+    if isinstance(e, OperationalError):
+        return False
+    return isinstance(e, ValueError | KeyError | TypeError | DataError | IntegrityError)
+
+
+def rewind(c: Consumer, msgs: list) -> None:
+    """Seek every partition in the batch back to its first message (not just the first partition)."""
+    first: dict[tuple[str, int], int] = {}
+    for m in msgs:
+        k = (m.topic(), m.partition())
+        first[k] = min(first.get(k, m.offset()), m.offset())
+    for (topic, partition), offset in first.items():
+        c.seek(TopicPartition(topic, partition, offset))
 
 
 def _report_lag(c: Consumer, group: str) -> None:

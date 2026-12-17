@@ -84,20 +84,57 @@ const NEXT: Record<string, { to: string; text: string }> = {
   ARRIVED_AT_DESTINATION: { to: "UNLOADING", text: "Start unloading" }, UNLOADING: { to: "DELIVERED", text: "Cargo delivered" },
 };
 
+type ShareStatus =
+  | { state: "off" } | { state: "waiting" } | { state: "sharing"; lastSentAt: number; accuracy: number }
+  | { state: "denied" } | { state: "unavailable"; message: string } | { state: "error"; message: string };
+
+const GEO_ERRORS: Record<number, ShareStatus> = {
+  1: { state: "denied" },
+  2: { state: "unavailable", message: "Your phone can't get a GPS fix here. Move into the open; we'll keep trying." },
+  3: { state: "unavailable", message: "Still looking for GPS signal…" },
+};
+
+/** Shares the phone's position every 30 s while on. Every failure is shown to the driver: a silent failure means the
+ *  dispatcher thinks the truck is tracked when it isn't. */
 function useShareLocation(trip: any) {
   const [on, setOn] = useState(false);
+  const [status, setStatus] = useState<ShareStatus>({ state: "off" });
   const last = useRef(0);
   useEffect(() => {
-    if (!on || !("geolocation" in navigator)) return;
+    if (!on) { setStatus({ state: "off" }); return; }
+    if (!window.isSecureContext) { setStatus({ state: "unavailable", message: "Location sharing needs a secure (https://) connection." }); return; }
+    if (!("geolocation" in navigator)) { setStatus({ state: "unavailable", message: "This browser can't share location." }); return; }
+    setStatus({ state: "waiting" });
+    last.current = 0;
     const id = navigator.geolocation.watchPosition((pos) => {
       if (Date.now() - last.current < 30000) return;
       last.current = Date.now();
       post("/tracking/locations", { points: [{ vehicle_id: trip.vehicle_id, lat: pos.coords.latitude, lon: pos.coords.longitude, recorded_at: new Date(pos.timestamp).toISOString(),
-        speed_kph: pos.coords.speed != null ? pos.coords.speed * 3.6 : null, accuracy_m: pos.coords.accuracy, source: "MANUAL_UPDATE" }] }).catch(() => undefined);
-    }, () => setOn(false), { enableHighAccuracy: true });
+        speed_kph: pos.coords.speed != null ? pos.coords.speed * 3.6 : null, accuracy_m: pos.coords.accuracy, source: "MANUAL_UPDATE" }] })
+        .then((r: any) => {
+          if (r?.rejected?.length) setStatus({ state: "error", message: `Position rejected: ${r.rejected[0].reason}` });
+          else setStatus({ state: "sharing", lastSentAt: Date.now(), accuracy: Math.round(pos.coords.accuracy) });
+        })
+        .catch((e: any) => { last.current = 0; setStatus({ state: "error", message: `Couldn't send your position (${e?.message ?? "network error"}). Retrying…` }); });
+    }, (err) => {
+      setStatus(GEO_ERRORS[err.code] ?? { state: "error", message: err.message });
+      if (err.code === 1) setOn(false);
+    }, { enableHighAccuracy: true, timeout: 20000, maximumAge: 10000 });
     return () => navigator.geolocation.clearWatch(id);
   }, [on, trip?.vehicle_id]);
-  return [on, setOn] as const;
+  return [on, setOn, status] as const;
+}
+
+function ShareStatusLine({ status }: { status: ShareStatus }) {
+  const [, tick] = useState(0);
+  useEffect(() => { const t = setInterval(() => tick((n) => n + 1), 5000); return () => clearInterval(t); }, []);
+  switch (status.state) {
+    case "off": return <span className="text-xs text-slate-500">Off: dispatch sees only the truck's tracker.</span>;
+    case "waiting": return <span className="text-xs text-amber-700">Getting your location… allow it if your phone asks.</span>;
+    case "sharing": return <span className="text-xs text-emerald-700">Sharing · last sent {Math.max(0, Math.round((Date.now() - status.lastSentAt) / 1000))} s ago (±{status.accuracy} m)</span>;
+    case "denied": return <span className="text-xs text-red-700">Location is blocked for this site. Allow it in your browser's site settings (tap the lock icon next to the address), then switch this on again.</span>;
+    default: return <span className="text-xs text-red-700">{status.message}</span>;
+  }
 }
 
 export function DriverJob() {
@@ -107,7 +144,7 @@ export function DriverJob() {
   const [pod, setPod] = useState<{ name: string; files: File[]; notes: string }>({ name: "", files: [], notes: "" });
   const [insp, setInsp] = useState(false);
   const q = useQuery({ queryKey: ["trip", id], queryFn: () => get(`/trips/${id}`), refetchInterval: 15000 });
-  const [sharing, setSharing] = useShareLocation(q.data);
+  const [sharing, setSharing, shareStatus] = useShareLocation(q.data);
   const run = useMutation({
     mutationFn: (a: Parameters<typeof perform>[0]) => perform(a),
     onSuccess: (r) => { toast(r.queued ? "Saved offline — will sync when you're back online" : "Updated"); qc.invalidateQueries({ queryKey: ["trip", id] }); qc.invalidateQueries({ queryKey: ["my-trips"] }); },
@@ -161,8 +198,8 @@ export function DriverJob() {
         </div>
       )}
       {t.status === "IN_PROGRESS" && <>
-        <label className="flex items-center justify-between rounded-xl bg-white p-4 text-sm shadow-sm"><span>Share my phone location<br /><span className="text-xs text-slate-500">Sent as MANUAL_UPDATE every 30 s (in addition to the truck's tracker)</span></span>
-          <input type="checkbox" className="h-6 w-6" checked={sharing} onChange={(e) => setSharing(e.target.checked)} /></label>
+        <label className="flex items-center justify-between gap-3 rounded-xl bg-white p-4 text-sm shadow-sm"><span>Share my phone location<br /><ShareStatusLine status={shareStatus} /></span>
+          <input type="checkbox" className="h-6 w-6 shrink-0" checked={sharing} onChange={(e) => setSharing(e.target.checked)} aria-label="Share my phone location" /></label>
         <Link to={`/driver/report?trip=${t.id}`} className="block"><Big tone="red"><AlertTriangle className="h-5 w-5" />Report breakdown</Big></Link>
       </>}
       {insp && <Inspection trip={t} onDone={() => setInsp(false)} />}
@@ -204,11 +241,18 @@ export function DriverReport() {
   const [f, setF] = useState({ description: "", injuries_reported: false, road_blocked: false, cargo_at_risk: false });
   const [loc, setLoc] = useState<{ lat: number; lon: number } | null>(null);
   const [locState, setLocState] = useState("Locating…");
-  useEffect(() => {
-    if (!("geolocation" in navigator)) { setLocState("Location unavailable — your truck's last GPS position will be used"); return; }
-    navigator.geolocation.getCurrentPosition((p) => { setLoc({ lat: p.coords.latitude, lon: p.coords.longitude }); setLocState(`Location captured (±${Math.round(p.coords.accuracy)} m)`); },
-      () => setLocState("Location permission denied — your truck's last GPS position will be used"), { enableHighAccuracy: true, timeout: 8000 });
-  }, []);
+  const [locating, setLocating] = useState(true);
+  const locate = () => {
+    setLocating(true);
+    setLocState("Locating…");
+    if (!("geolocation" in navigator) || !window.isSecureContext) { setLocating(false); setLocState("This browser can't share your location."); return; }
+    navigator.geolocation.getCurrentPosition((p) => { setLoc({ lat: p.coords.latitude, lon: p.coords.longitude }); setLocating(false); setLocState(`Location captured (±${Math.round(p.coords.accuracy)} m)`); },
+      (e) => { setLocating(false); setLocState(e.code === 1 ? "Location is blocked for this site (allow it in the browser's site settings)." : "Couldn't get a GPS fix."); },
+      { enableHighAccuracy: true, timeout: 15000 });
+  };
+  useEffect(locate, []);
+  // Without a position the rescue team has only the truck's last tracker fix (possibly none): ask for a description.
+  const needsDescription = !loc && !locating && f.description.trim().length < 10;
   const submit = async () => {
     const r = await perform({ id: newKey(), label: "Incident report", path: "/incidents", body: { category: cat, ...f, location: loc, client_id: newKey() } }).catch((e) => { toast(e.message, "err"); return null; });
     if (!r) return;
@@ -223,9 +267,13 @@ export function DriverReport() {
       <div className="space-y-3 rounded-xl bg-white p-4 shadow-sm">
         {(["injuries_reported", "road_blocked", "cargo_at_risk"] as const).map((k) => <label key={k} className="flex items-center justify-between text-base">{label(k)}<input type="checkbox" className="h-6 w-6" checked={f[k]} onChange={(e) => setF({ ...f, [k]: e.target.checked })} /></label>)}
         <textarea className="input" placeholder="What happened? (optional)" value={f.description} onChange={(e) => setF({ ...f, description: e.target.value })} />
-        <p className="flex items-center gap-1 text-xs text-slate-500"><MapPin className="h-3.5 w-3.5" />{locState}</p>
+        <p className="flex items-center gap-1 text-xs text-slate-500"><MapPin className="h-3.5 w-3.5" />{locState}
+          {!loc && !locating && <button type="button" className="ml-auto font-medium text-blue-700" onClick={locate}>Try again</button>}</p>
+        {!loc && !locating && (
+          <p className="rounded-lg bg-amber-50 p-2 text-xs text-amber-800">Your location wasn't captured. Write where you are (road, nearest town or km marker) so the rescue team can find you.</p>
+        )}
       </div>
-      <Big tone="red" disabled={!cat} onClick={submit}>Send report</Big>
+      <Big tone="red" disabled={!cat || needsDescription} onClick={submit}>Send report</Big>
     </Shell>
   );
 }

@@ -56,12 +56,19 @@ def get_engine() -> Engine:
     global _engine, _session_factory
     if _engine is None:
         s = get_settings()
+        opts = [f"-c {k}={v}" for k, v in (("statement_timeout", s.db_statement_timeout_ms),
+                                            ("lock_timeout", s.db_lock_timeout_ms),
+                                            ("idle_in_transaction_session_timeout", s.db_idle_in_transaction_timeout_ms))
+                if v]
         _engine = create_engine(
             s.database_url,
             pool_size=s.db_pool_size,
             max_overflow=s.db_max_overflow,
+            pool_timeout=s.db_pool_timeout_seconds,
+            pool_recycle=1800,  # below typical NAT/LB idle cut-offs
             pool_pre_ping=True,
             future=True,
+            connect_args={"options": " ".join(opts)} if opts and s.database_url.startswith("postgresql") else {},
         )
         _session_factory = sessionmaker(bind=_engine, expire_on_commit=False, autoflush=True)
     return _engine

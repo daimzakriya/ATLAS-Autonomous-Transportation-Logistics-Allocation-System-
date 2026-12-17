@@ -29,3 +29,15 @@ spec:
   selector: { matchLabels: { app.kubernetes.io/name: roados-{{ $k }} } }
 {{- end }}
 {{- end }}
+{{- if gt (int .Values.worker.replicas) 1 }}
+---
+# Keep at least one worker (and so a leader candidate) through node drains.
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: roados-worker
+  labels: {{- include "roados.labels" . | nindent 4 }}
+spec:
+  minAvailable: 1
+  selector: { matchLabels: { app.kubernetes.io/name: roados-worker } }
+{{- end }}

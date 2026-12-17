@@ -72,6 +72,33 @@ def active_trip_for_vehicle(db: Session, vehicle_id: uuid.UUID) -> Trip | None:
                       ).scalar_one_or_none()
 
 
+RUNNING = ("IN_PROGRESS", "PAUSED")
+
+
+def running_trip(db: Session, *, driver_id: uuid.UUID | None = None, vehicle_id: uuid.UUID | None = None,
+                 exclude: uuid.UUID | None = None) -> Trip | None:
+    """The trip a driver or truck is on right now (at most one, enforced by partial unique indexes)."""
+    q = select(Trip).where(Trip.status.in_(RUNNING))
+    q = q.where(Trip.driver_id == driver_id) if driver_id else q.where(Trip.vehicle_id == vehicle_id)
+    if exclude:
+        q = q.where(Trip.id != exclude)
+    return db.execute(q.limit(1)).scalars().first()
+
+
+def busy_issue(db: Session, *, driver_id: uuid.UUID | None = None, vehicle_id: uuid.UUID | None = None,
+               start: datetime, exclude: uuid.UUID | None = None) -> str | None:
+    """A running trip that is overdue, or planned to end after `start`, makes the driver/truck unavailable even though
+    its reservation window may already have passed."""
+    t = running_trip(db, driver_id=driver_id, vehicle_id=vehicle_id, exclude=exclude)
+    if t is None:
+        return None
+    if t.planned_delivery_at < _now():
+        return f"Still on trip {t.reference}, overdue since {t.planned_delivery_at:%d %b %H:%M} UTC; finish it first"
+    if t.planned_delivery_at + RESERVATION_BUFFER > start:
+        return f"On trip {t.reference} until {t.planned_delivery_at:%d %b %H:%M} UTC"
+    return None
+
+
 def get_trip(db: Session, trip_id: uuid.UUID, lock: bool = False) -> Trip:
     q = select(Trip).where(Trip.id == trip_id)
     if lock:
@@ -155,6 +182,8 @@ def match_vehicles(db: Session, p: Principal, shipment_id: uuid.UUID, start: dat
                                           hazardous=s.hazardous, until=end)
         if _overlapping(db, "vehicle_reservations", "vehicle_id", v.id, start, r_end):
             issues.append("Already reserved for an overlapping trip")
+        elif busy := busy_issue(db, vehicle_id=v.id, start=start):
+            issues.append(busy)
         pos = tracking.latest_position(v.id)
         src = "LIVE_POSITION" if pos else "HOME_BASE"
         loc = (pos["lat"], pos["lon"]) if pos else ((lambda h: (h.lat, h.lon) if h else None)(to_latlon(v.home_location)))
@@ -166,7 +195,8 @@ def match_vehicles(db: Session, p: Principal, shipment_id: uuid.UUID, start: dat
         ordered = sorted(all_drivers, key=lambda d: (d.id != v.current_driver_id, d.full_name))
         for d in ordered:
             d_issues = drivers.eligibility_issues(db, d, vehicle_category=v.category, start=start, end=end)
-            if not d_issues and not _overlapping(db, "driver_reservations", "driver_id", d.id, start, r_end):
+            if (not d_issues and not _overlapping(db, "driver_reservations", "driver_id", d.id, start, r_end)
+                    and not busy_issue(db, driver_id=d.id, start=start)):
                 driver = d
                 driver_note = "regular driver of this truck" if d.id == v.current_driver_id else "available pool driver"
                 break
@@ -259,6 +289,10 @@ def assign(p: Principal, *, shipment_id: uuid.UUID, vehicle_id: uuid.UUID, drive
                                             hazardous=s.hazardous, until=planned_delivery_at)
         d_issues = drivers.eligibility_issues(db, d, vehicle_category=v.category, start=planned_start_at,
                                               end=planned_delivery_at)
+        if busy := busy_issue(db, vehicle_id=v.id, start=planned_start_at, exclude=replaces_trip_id):
+            v_issues.append(busy)
+        if busy := busy_issue(db, driver_id=d.id, start=planned_start_at, exclude=replaces_trip_id):
+            d_issues.append(busy)
         if v_issues or d_issues:
             metrics.SAGA_OUTCOMES.labels("assignment", "rejected").inc()
             raise ValidationFailed("Vehicle or driver is not eligible for this shipment", code="ASSIGNMENT_NOT_ELIGIBLE",
@@ -449,6 +483,12 @@ def start_trip(db: Session, p: Principal, trip_id: uuid.UUID) -> Trip:
         return trip
     if trip.status != "ACCEPTED":
         raise InvalidTransition("The driver must accept the trip before it can start", code="TRIP_NOT_ACCEPTED")
+    for kw, code, who in (({"driver_id": trip.driver_id}, "DRIVER_ON_ANOTHER_TRIP", "The driver"),
+                          ({"vehicle_id": trip.vehicle_id}, "VEHICLE_ON_ANOTHER_TRIP", "This truck")):
+        other = running_trip(db, **kw, exclude=trip.id)  # type: ignore[arg-type]
+        if other is not None:
+            raise Conflict(f"{who} is still on trip {other.reference}; finish or hand it over before starting this one",
+                           code=code, details={"trip_id": str(other.id), "reference": other.reference})
     last = fleet.latest_inspection(db, trip.vehicle_id)
     if last is not None and last.result == "FAIL":
         raise Conflict("The latest inspection of this vehicle failed; a passing inspection is required before departure",
@@ -703,48 +743,62 @@ def update_progress(db: Session, trip: Trip, remaining_m: int, progress_pct: flo
 def detect_delays() -> int:
     """Worker job: ETA = now + remaining distance / observed ground speed (falls back to planned average speed).
     Raises/clears DELAY exceptions using the carrier's delay_threshold_minutes. ETAs are estimates; no traffic data."""
+    flagged = 0
+    with session_scope() as db:
+        trip_ids = list(db.execute(select(Trip.id).where(Trip.status == "IN_PROGRESS")).scalars())
+    # One short transaction per trip: a slow or failing trip cannot hold locks on, or roll back, the others.
+    for trip_id in trip_ids:
+        try:
+            flagged += _detect_delay_for_trip(trip_id)
+        except Exception:  # noqa: BLE001
+            log.exception("delay_detection_failed", extra={"trip_id": str(trip_id)})
+    return flagged
+
+
+def _detect_delay_for_trip(trip_id: uuid.UUID) -> int:
     from roados.modules.organizations.service import get_settings_for
 
     flagged = 0
     with session_scope() as db:
-        trips = db.execute(select(Trip).where(Trip.status == "IN_PROGRESS")).scalars().all()
-        for trip in trips:
-            s = shipments.get(db, trip.shipment_id)
-            if s.status not in (S.IN_TRANSIT, S.DELAYED, S.PICKED_UP, S.READY_FOR_PICKUP):
-                continue
-            remaining = trip.remaining_distance_m if trip.remaining_distance_m is not None else trip.planned_distance_m or 0
-            speed = db.execute(text("""
-                SELECT ST_Distance(first_value(location) OVER w, last_value(location) OVER w) /
-                       NULLIF(EXTRACT(EPOCH FROM (max(recorded_at) OVER w2 - min(recorded_at) OVER w2)), 0) AS mps
-                FROM vehicle_locations WHERE vehicle_id = :v AND recorded_at > now() - interval '10 minutes'
-                WINDOW w AS (ORDER BY recorded_at ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING),
-                       w2 AS (ORDER BY recorded_at ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING)
-                LIMIT 1"""), {"v": trip.vehicle_id}).scalar()
-            basis = "OBSERVED_SPEED_ESTIMATE"
-            if not speed or speed < 0.5:
-                planned = (trip.planned_distance_m or 0) / max(trip.planned_duration_s or 1, 1)
-                speed = planned * float(trip.time_scale)
-                basis = "ROUTING_ESTIMATE"
-            eta = _now() + timedelta(seconds=remaining / max(float(speed), 0.5))
-            trip.eta_at, trip.eta_basis = eta, basis
-            delay = int((eta - trip.planned_delivery_at).total_seconds() // 60)
-            trip.delay_minutes = max(0, delay)
-            threshold = int(get_settings_for(db, trip.org_id)["delay_threshold_minutes"])
-            if delay > threshold:
-                ex = open_exception(db, trip, "DELAY", f"{trip.reference} running {delay} min late", "MEDIUM",
-                                    {"delay_minutes": delay, "eta_at": eta.isoformat(), "eta_basis": basis})
-                if s.status == S.IN_TRANSIT:
-                    shipments.transition(db, s, S.DELAYED, actor=SYSTEM, note=f"Estimated {delay} min late ({basis})")
-                if ex is not None:
-                    flagged += 1
-                    metrics.TRACKING_DETECTIONS.labels("DELAY").inc()
-                    emit(db, "ShipmentDelayed", {"trip_id": trip.id, "shipment_id": s.id, "carrier_org_id": trip.org_id,
-                                                 "shipper_org_id": s.shipper_org_id, "delay_minutes": delay,
-                                                 "eta_at": eta, "eta_basis": basis},
-                         aggregate_type="trip", aggregate_id=trip.id, tenant_id=trip.org_id)
-            elif s.status == S.DELAYED and delay < threshold // 2:
-                shipments.transition(db, s, S.IN_TRANSIT, actor=SYSTEM, note="Back on schedule")
-                resolve_exceptions(db, trip.id, "DELAY", "ETA recovered")
+        trip = db.get(Trip, trip_id, with_for_update=True)
+        if trip is None or trip.status != "IN_PROGRESS":
+            return 0
+        s = shipments.get(db, trip.shipment_id)
+        if s.status not in (S.IN_TRANSIT, S.DELAYED, S.PICKED_UP, S.READY_FOR_PICKUP):
+            return 0
+        remaining = trip.remaining_distance_m if trip.remaining_distance_m is not None else trip.planned_distance_m or 0
+        speed = db.execute(text("""
+            SELECT ST_Distance(first_value(location) OVER w, last_value(location) OVER w) /
+                   NULLIF(EXTRACT(EPOCH FROM (max(recorded_at) OVER w2 - min(recorded_at) OVER w2)), 0) AS mps
+            FROM vehicle_locations WHERE vehicle_id = :v AND recorded_at > now() - interval '10 minutes'
+            WINDOW w AS (ORDER BY recorded_at ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING),
+                   w2 AS (ORDER BY recorded_at ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING)
+            LIMIT 1"""), {"v": trip.vehicle_id}).scalar()
+        basis = "OBSERVED_SPEED_ESTIMATE"
+        if not speed or speed < 0.5:
+            planned = (trip.planned_distance_m or 0) / max(trip.planned_duration_s or 1, 1)
+            speed = planned * float(trip.time_scale)
+            basis = "ROUTING_ESTIMATE"
+        eta = _now() + timedelta(seconds=remaining / max(float(speed), 0.5))
+        trip.eta_at, trip.eta_basis = eta, basis
+        delay = int((eta - trip.planned_delivery_at).total_seconds() // 60)
+        trip.delay_minutes = max(0, delay)
+        threshold = int(get_settings_for(db, trip.org_id)["delay_threshold_minutes"])
+        if delay > threshold:
+            ex = open_exception(db, trip, "DELAY", f"{trip.reference} running {delay} min late", "MEDIUM",
+                                {"delay_minutes": delay, "eta_at": eta.isoformat(), "eta_basis": basis})
+            if s.status == S.IN_TRANSIT:
+                shipments.transition(db, s, S.DELAYED, actor=SYSTEM, note=f"Estimated {delay} min late ({basis})")
+            if ex is not None:
+                flagged += 1
+                metrics.TRACKING_DETECTIONS.labels("DELAY").inc()
+                emit(db, "ShipmentDelayed", {"trip_id": trip.id, "shipment_id": s.id, "carrier_org_id": trip.org_id,
+                                             "shipper_org_id": s.shipper_org_id, "delay_minutes": delay,
+                                             "eta_at": eta, "eta_basis": basis},
+                     aggregate_type="trip", aggregate_id=trip.id, tenant_id=trip.org_id)
+        elif s.status == S.DELAYED and delay < threshold // 2:
+            shipments.transition(db, s, S.IN_TRANSIT, actor=SYSTEM, note="Back on schedule")
+            resolve_exceptions(db, trip.id, "DELAY", "ETA recovered")
     if flagged:
         from roados.config import get_settings
 

@@ -1,0 +1,42 @@
+{{- if .Values.tracking.separateConsumer }}
+{{- $c := .Values.tracking.consumer }}
+# GPS stream consumer (persist + detect) scaled separately from HTTP ingestion. Partitions of roados.tracking.raw
+# are shared across replicas by the Kafka consumer group, so replicas beyond the partition count sit idle.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: roados-tracking-consumer
+  labels:
+    {{- include "roados.labels" . | nindent 4 }}
+    app.kubernetes.io/name: roados-tracking-consumer
+spec:
+  replicas: {{ $c.replicas }}
+  revisionHistoryLimit: 5
+  selector:
+    matchLabels: { app.kubernetes.io/name: roados-tracking-consumer }
+  template:
+    metadata:
+      labels: { app.kubernetes.io/name: roados-tracking-consumer, app.kubernetes.io/part-of: roados }
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "9101"
+        checksum/config: {{ toJson .Values | sha256sum | trunc 16 }}
+    spec:
+      serviceAccountName: roados
+      terminationGracePeriodSeconds: 30
+      {{- include "roados.podSecurity" . | nindent 6 }}
+      topologySpreadConstraints:
+        - { maxSkew: 1, topologyKey: kubernetes.io/hostname, whenUnsatisfiable: ScheduleAnyway, labelSelector: { matchLabels: { app.kubernetes.io/name: roados-tracking-consumer } } }
+      containers:
+        - name: consumer
+          image: {{ include "roados.backendImage" . }}
+          imagePullPolicy: {{ .Values.image.backend.pullPolicy }}
+          command: ["roados", "tracking-consumer", "--metrics-port", "9101"]
+          env: {{- include "roados.env" . | nindent 12 }}
+          ports: [{ name: metrics, containerPort: 9101 }]
+          resources: {{- toYaml $c.resources | nindent 12 }}
+          livenessProbe: { httpGet: { path: /, port: metrics }, periodSeconds: 20, timeoutSeconds: 3, failureThreshold: 4 }
+          {{- include "roados.containerSecurity" . | nindent 10 }}
+          volumeMounts: [{ name: tmp, mountPath: /tmp }]
+      volumes: [{ name: tmp, emptyDir: {} }]
+{{- end }}

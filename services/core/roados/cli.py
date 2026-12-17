@@ -1,4 +1,4 @@
-"""`roados` command: api | tracking | worker | migrate | seed | scenario."""
+"""`roados` command: api | tracking | tracking-consumer | worker | migrate | seed."""
 from __future__ import annotations
 
 import argparse
@@ -17,6 +17,11 @@ def main() -> None:
         sp.add_argument("--with-worker", action="store_true",
                         help="also run background jobs in-process (single-process local development)")
         sp.add_argument("--reload", action="store_true")
+        if name == "tracking":
+            sp.add_argument("--no-consumer", action="store_true",
+                            help="HTTP ingestion only; run `roados tracking-consumer` as its own deployment")
+    tc = sub.add_parser("tracking-consumer", help="GPS stream consumer only (persist + detect), scaled separately")
+    tc.add_argument("--metrics-port", type=int, default=9101)
     w = sub.add_parser("worker")
     w.add_argument("--consumers", default=None, help="comma-separated consumer groups (default: all)")
     w.add_argument("--no-jobs", action="store_true")
@@ -30,15 +35,23 @@ def main() -> None:
     if args.cmd in ("api", "tracking"):
         import uvicorn
 
-        if args.with_worker or args.cmd == "tracking":
+        raw_points = args.cmd == "tracking" and not args.no_consumer
+        if args.with_worker or raw_points:
             from roados.worker import start_background
 
             stop = threading.Event()
+            # With --workers > 1 this runs in uvicorn's supervisor process, separate from the HTTP worker processes.
             start_background(stop, consumers=[] if args.cmd == "tracking" else None, jobs=args.with_worker,
-                             raw_points=args.cmd == "tracking")
+                             raw_points=raw_points)
         target = "roados.app:create_app" if args.cmd == "api" else "roados.app:create_tracking_app"
+        # proxy_headers off: the client address is derived from X-Forwarded-For with a trusted hop count
+        # (platform.observability.client_ip); trusting every proxy here would make it spoofable again.
         uvicorn.run(target, factory=True, host=args.host, port=args.port, workers=args.workers, reload=args.reload,
-                    proxy_headers=True, forwarded_allow_ips="*", access_log=False)
+                    proxy_headers=False, access_log=False)
+    elif args.cmd == "tracking-consumer":
+        from roados.worker import run_tracking_consumer
+
+        run_tracking_consumer(args.metrics_port)
     elif args.cmd == "worker":
         from roados.worker import run_worker
 

@@ -19,9 +19,11 @@ def _broker() -> bool:
         return False
 
 
-@pytest.mark.skipif(not _broker(), reason="Redpanda/Kafka not running on localhost:19092")
-def test_outbox_relay_publishes_and_consumers_are_idempotent(monkeypatch):
-    from confluent_kafka import Consumer
+@pytest.fixture
+def test_topics(monkeypatch):
+    """A throw-away topic prefix, deleted afterwards (each run creates ~12 topics; a dev broker runs out of
+    partition memory if they pile up)."""
+    from confluent_kafka.admin import AdminClient
 
     from roados.config import get_settings
     from roados.platform import kafka
@@ -29,6 +31,22 @@ def test_outbox_relay_publishes_and_consumers_are_idempotent(monkeypatch):
     monkeypatch.setattr(get_settings(), "kafka_bootstrap_servers", "localhost:19092")
     monkeypatch.setattr(get_settings(), "kafka_topic_prefix", f"test{uuid.uuid4().hex[:6]}")
     kafka.producer.cache_clear()
+    yield
+    prefix = get_settings().kafka_topic_prefix
+    admin = AdminClient({"bootstrap.servers": "localhost:19092"})
+    mine = [t for t in admin.list_topics(timeout=10).topics if t.startswith(prefix + ".")]
+    for f in admin.delete_topics(mine).values() if mine else []:
+        f.result()
+    kafka.producer.cache_clear()
+
+
+@pytest.mark.skipif(not _broker(), reason="Redpanda/Kafka not running on localhost:19092")
+def test_outbox_relay_publishes_and_consumers_are_idempotent(monkeypatch, test_topics):
+    from confluent_kafka import Consumer
+
+    from roados.config import get_settings
+    from roados.platform import kafka
+
     kafka.ensure_topics()
     org = uuid.uuid4()
     with session_scope() as db:

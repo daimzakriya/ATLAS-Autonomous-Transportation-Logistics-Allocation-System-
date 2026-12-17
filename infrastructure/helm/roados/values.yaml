@@ -6,7 +6,13 @@ image:
 env: local                     # ROADOS_ENV
 eventBus: kafka
 publicWebUrl: http://roados.localhost
-kafkaBootstrap: roados-redpanda:9092
+kafka:
+  bootstrap: roados-redpanda:9092   # in-cluster Redpanda (below)
+  securityProtocol: PLAINTEXT
+  fromSecret: false                 # true: bootstrap + SASL credentials from the app secret (Amazon MSK)
+  replicationFactor: 1
+# Proxies that append to X-Forwarded-For in front of the API: 1 = this chart's gateway; 2 = cloud LB + gateway.
+trustedProxyHops: 1
 otlpEndpoint: ""               # e.g. http://jaeger-collector.observability:4318
 osrmUrl: ""
 
@@ -38,11 +44,14 @@ api:
   pdb: { enabled: true, minAvailable: 1 }
 tracking:
   replicas: 2
-  resources: { requests: { cpu: 100m, memory: 256Mi }, limits: { cpu: "1", memory: 512Mi } }
+  workers: 2                       # HTTP processes per pod (GPS ingestion is CPU-bound Python)
+  separateConsumer: false          # true: GPS stream consumer runs as its own deployment (scale independently)
+  consumer: { replicas: 2, resources: { requests: { cpu: 100m, memory: 256Mi }, limits: { cpu: "1", memory: 512Mi } } }
+  resources: { requests: { cpu: 200m, memory: 384Mi }, limits: { cpu: "2", memory: 768Mi } }
   hpa: { enabled: true, min: 2, max: 8, cpu: 65 }
   pdb: { enabled: true, minAvailable: 1 }
 worker:
-  replicas: 1
+  replicas: 2                      # leader election: singleton jobs run on one replica, failover in seconds
   resources: { requests: { cpu: 100m, memory: 256Mi }, limits: { cpu: 500m, memory: 512Mi } }
 web:
   replicas: 2
@@ -70,7 +79,8 @@ devDataPlane:
   redis: { image: redis:7.4-alpine }
   objectstore: { image: chrislusf/seaweedfs:3.80 }
   mailpit: { image: axllent/mailpit:v1.20 }
-# Single-broker Redpanda (dev mode) - also used on AWS as the cost-aware alternative to MSK.
+# Single-broker Redpanda in dev mode: no replication and relaxed fsync. Local/kind and cost-aware staging only;
+# production uses Amazon MSK (values-production.yaml).
 redpanda:
   enabled: true
   image: docker.redpanda.com/redpandadata/redpanda:v24.2.7
