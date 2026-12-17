@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "IncidentResolved v1",
+  "type": "object",
+  "properties": {
+    "incident_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "vehicle_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "trip_id": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "shipment_id": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "carrier_org_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "resolution": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "incident_id",
+    "resolution"
+  ],
+  "additionalProperties": true
+}

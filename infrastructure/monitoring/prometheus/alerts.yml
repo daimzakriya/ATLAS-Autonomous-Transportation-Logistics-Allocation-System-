@@ -1,0 +1,43 @@
+# Same rules ship in the Helm chart as a PrometheusRule (infrastructure/helm/roados/templates/prometheusrule.yaml).
+groups:
+  - name: roados
+    rules:
+      - alert: RoadOSServiceDown
+        expr: up{job=~"roados-.*"} == 0
+        for: 1m
+        labels: { severity: critical }
+        annotations: { summary: "{{ $labels.job }} is down" }
+      - alert: RoadOSHighErrorRate
+        expr: sum by (service) (rate(roados_http_requests_total{status=~"5.."}[5m])) / clamp_min(sum by (service) (rate(roados_http_requests_total[5m])), 0.001) > 0.05
+        for: 5m
+        labels: { severity: warning }
+        annotations: { summary: "{{ $labels.service }} 5xx rate above 5%" }
+      - alert: RoadOSHighLatency
+        expr: histogram_quantile(0.95, sum by (le, service) (rate(roados_http_request_duration_seconds_bucket[5m]))) > 1
+        for: 10m
+        labels: { severity: warning }
+        annotations: { summary: "{{ $labels.service }} p95 latency above 1s" }
+      - alert: RoadOSOutboxBacklog
+        expr: roados_outbox_backlog > 500
+        for: 5m
+        labels: { severity: warning }
+        annotations: { summary: "Transactional outbox backlog is growing (relay or Kafka problem)" }
+      - alert: RoadOSConsumerLag
+        expr: max by (consumer) (roados_kafka_consumer_lag) > 1000
+        for: 5m
+        labels: { severity: warning }
+        annotations: { summary: "Consumer {{ $labels.consumer }} lag above 1000 messages" }
+      - alert: RoadOSDeadLetters
+        expr: increase(roados_dead_letters_total[15m]) > 0
+        labels: { severity: warning }
+        annotations: { summary: "Events were dead-lettered by {{ $labels.consumer }}" }
+      - alert: RoadOSDbPoolExhaustion
+        expr: roados_db_pool_checked_out > 18
+        for: 5m
+        labels: { severity: critical }
+        annotations: { summary: "{{ $labels.service }} database pool nearly exhausted" }
+      - alert: RoadOSGpsIngestionFailures
+        expr: sum(rate(roados_gps_points_total{outcome="rejected"}[10m])) / clamp_min(sum(rate(roados_gps_points_total[10m])), 0.001) > 0.2
+        for: 10m
+        labels: { severity: warning }
+        annotations: { summary: "More than 20% of GPS points are rejected" }

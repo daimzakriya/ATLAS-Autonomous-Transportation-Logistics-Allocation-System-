@@ -1,0 +1,44 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "PaymentRecorded v1",
+  "type": "object",
+  "properties": {
+    "payment_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "invoice_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "org_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "payer_org_id": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "amount": {
+      "type": "string",
+      "pattern": "^-?\\d+(\\.\\d+)?$"
+    },
+    "currency": {
+      "type": "string"
+    },
+    "kind": {
+      "type": "string"
+    },
+    "is_simulated": {
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "payment_id",
+    "invoice_id",
+    "amount"
+  ],
+  "additionalProperties": true
+}

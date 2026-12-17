@@ -1,0 +1,39 @@
+{{- $c := .Values.tracking }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: roados-tracking
+  labels: {{- include "roados.labels" . | nindent 4 }}
+    app.kubernetes.io/name: roados-tracking
+spec:
+  replicas: {{ $c.replicas }}
+  revisionHistoryLimit: 5
+  strategy: { type: RollingUpdate, rollingUpdate: { maxUnavailable: 0, maxSurge: 1 } }
+  selector: { matchLabels: { app.kubernetes.io/name: roados-tracking } }
+  template:
+    metadata:
+      labels: { app.kubernetes.io/name: roados-tracking, app.kubernetes.io/part-of: roados }
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8000"
+        checksum/config: {{ toJson .Values | sha256sum | trunc 16 }}
+    spec:
+      serviceAccountName: roados
+      terminationGracePeriodSeconds: 30
+      {{- include "roados.podSecurity" . | nindent 6 }}
+      topologySpreadConstraints:
+        - { maxSkew: 1, topologyKey: kubernetes.io/hostname, whenUnsatisfiable: ScheduleAnyway, labelSelector: { matchLabels: { app.kubernetes.io/name: roados-tracking } } }
+      containers:
+        - name: tracking
+          image: {{ include "roados.backendImage" . }}
+          imagePullPolicy: {{ .Values.image.backend.pullPolicy }}
+          command: ["roados", "tracking", "--port", "8000"]
+          env: {{- include "roados.env" . | nindent 12 }}
+          ports: [{ name: http, containerPort: 8000 }]
+          resources: {{- toYaml $c.resources | nindent 12 }}
+          startupProbe: { httpGet: { path: /health/live, port: http }, periodSeconds: 5, failureThreshold: 24 }
+          readinessProbe: { httpGet: { path: /health/ready, port: http }, periodSeconds: 10, timeoutSeconds: 3, failureThreshold: 3 }
+          livenessProbe: { httpGet: { path: /health/live, port: http }, periodSeconds: 15, timeoutSeconds: 3, failureThreshold: 4 }
+          {{- include "roados.containerSecurity" . | nindent 10 }}
+          volumeMounts: [{ name: tmp, mountPath: /tmp }]
+      volumes: [{ name: tmp, emptyDir: {} }]

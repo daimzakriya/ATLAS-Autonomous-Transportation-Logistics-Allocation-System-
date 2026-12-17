@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "FreightOfferCountered v1",
+  "type": "object",
+  "properties": {
+    "offer_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "carrier_org_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "counter_amount": {
+      "type": "string",
+      "pattern": "^-?\\d+(\\.\\d+)?$"
+    }
+  },
+  "required": [
+    "offer_id",
+    "carrier_org_id"
+  ],
+  "additionalProperties": true
+}

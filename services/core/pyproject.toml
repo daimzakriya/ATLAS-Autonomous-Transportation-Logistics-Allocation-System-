@@ -1,0 +1,65 @@
+[build-system]
+requires = ["setuptools>=69", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "roados-core"
+version = "0.1.0"
+description = "RoadOS - Intelligent Freight, Fleet & Roadside Operations Platform (backend)"
+requires-python = ">=3.12"
+dependencies = [
+  "fastapi==0.115.6",
+  "uvicorn[standard]==0.32.1",
+  "pydantic[email]==2.10.3",
+  "pydantic-settings==2.6.1",
+  "SQLAlchemy==2.0.36",
+  "psycopg[binary]==3.2.3",
+  "alembic==1.14.0",
+  "GeoAlchemy2==0.16.0",
+  "shapely==2.0.6",
+  "redis==5.2.1",
+  "confluent-kafka==2.6.1",
+  "argon2-cffi==23.1.0",
+  "PyJWT==2.10.1",
+  "python-multipart==0.0.19",
+  "boto3==1.35.81",
+  "httpx==0.28.1",
+  "prometheus-client==0.21.1",
+  "filetype==1.2.0",
+  "opentelemetry-sdk==1.29.0",
+  "opentelemetry-exporter-otlp-proto-http==1.29.0",
+  "opentelemetry-instrumentation-fastapi==0.50b0",
+  "opentelemetry-instrumentation-sqlalchemy==0.50b0",
+  "jsonschema==4.23.0",
+]
+
+[project.optional-dependencies]
+dev = ["pytest==8.3.4", "pytest-cov==6.0.0", "ruff==0.8.3"]
+
+[project.scripts]
+roados = "roados.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["roados*"]
+
+[tool.setuptools.package-data]
+roados = ["**/*.json", "**/*.geojson"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q --strict-markers"
+markers = [
+  "kafka: requires a running Kafka/Redpanda broker",
+]
+
+[tool.ruff]
+line-length = 110
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "S"]
+ignore = ["S101", "B008", "S311", "E501", "S110"]  # S110: best-effort cache/metrics paths are annotated inline
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["S105", "S106"]
+"alembic/*" = ["E501"]

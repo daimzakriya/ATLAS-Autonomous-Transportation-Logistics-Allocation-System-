@@ -1,0 +1,44 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "FreightRequestCreated v1",
+  "type": "object",
+  "properties": {
+    "freight_request_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "shipment_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "shipment_reference": {
+      "type": "string"
+    },
+    "pickup_city": {
+      "type": "string"
+    },
+    "delivery_city": {
+      "type": "string"
+    },
+    "vehicle_category": {
+      "type": "string"
+    },
+    "weight_kg": {
+      "type": "string",
+      "pattern": "^-?\\d+(\\.\\d+)?$"
+    },
+    "eligible_carrier_ids": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "format": "uuid"
+      }
+    }
+  },
+  "required": [
+    "freight_request_id",
+    "shipment_id",
+    "eligible_carrier_ids"
+  ],
+  "additionalProperties": true
+}

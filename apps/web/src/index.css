@@ -1,0 +1,15 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html { font-feature-settings: "cv11", "ss01"; }
+  :focus-visible { outline: 2px solid #f97316; outline-offset: 2px; }
+}
+@layer components {
+  .input { @apply w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm shadow-sm placeholder:text-slate-400 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20 disabled:bg-slate-100; }
+  .label { @apply mb-1 block text-xs font-medium uppercase tracking-wide text-slate-500; }
+  .th { @apply whitespace-nowrap px-4 py-2.5 text-left text-xs font-semibold uppercase tracking-wide text-slate-500; }
+  .td { @apply whitespace-nowrap px-4 py-3 text-sm text-slate-700; }
+}
+.maplibregl-popup-content { border-radius: 10px !important; padding: 10px 12px !important; }

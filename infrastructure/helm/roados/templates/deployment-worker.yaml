@@ -1,0 +1,37 @@
+{{- $c := .Values.worker }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: roados-worker
+  labels: {{- include "roados.labels" . | nindent 4 }}
+    app.kubernetes.io/name: roados-worker
+spec:
+  replicas: {{ $c.replicas }}
+  revisionHistoryLimit: 5
+  strategy: { type: RollingUpdate, rollingUpdate: { maxUnavailable: 0, maxSurge: 1 } }
+  selector: { matchLabels: { app.kubernetes.io/name: roados-worker } }
+  template:
+    metadata:
+      labels: { app.kubernetes.io/name: roados-worker, app.kubernetes.io/part-of: roados }
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "9100"
+        checksum/config: {{ toJson .Values | sha256sum | trunc 16 }}
+    spec:
+      serviceAccountName: roados
+      terminationGracePeriodSeconds: 30
+      {{- include "roados.podSecurity" . | nindent 6 }}
+      topologySpreadConstraints:
+        - { maxSkew: 1, topologyKey: kubernetes.io/hostname, whenUnsatisfiable: ScheduleAnyway, labelSelector: { matchLabels: { app.kubernetes.io/name: roados-worker } } }
+      containers:
+        - name: worker
+          image: {{ include "roados.backendImage" . }}
+          imagePullPolicy: {{ .Values.image.backend.pullPolicy }}
+          command: ["roados", "worker", "--metrics-port", "9100"]
+          env: {{- include "roados.env" . | nindent 12 }}
+          ports: [{ name: http, containerPort: 9100 }]
+          resources: {{- toYaml $c.resources | nindent 12 }}
+          livenessProbe: { httpGet: { path: /, port: http }, periodSeconds: 20, timeoutSeconds: 3, failureThreshold: 4 }
+          {{- include "roados.containerSecurity" . | nindent 10 }}
+          volumeMounts: [{ name: tmp, mountPath: /tmp }]
+      volumes: [{ name: tmp, emptyDir: {} }]

@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "InvoiceGenerated v1",
+  "type": "object",
+  "properties": {
+    "invoice_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "number": {
+      "type": "string"
+    },
+    "issuer_org_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "bill_to_org_id": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "shipment_id": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "total": {
+      "type": "string",
+      "pattern": "^-?\\d+(\\.\\d+)?$"
+    },
+    "currency": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "invoice_id",
+    "issuer_org_id",
+    "total"
+  ],
+  "additionalProperties": true
+}

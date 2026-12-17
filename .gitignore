@@ -1,0 +1,28 @@
+# secrets & local state
+.env
+.env.*
+!.env.example
+.demo-keys.json
+*.tfstate
+*.tfstate.*
+.terraform/
+*.tfplan
+# python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+*.egg-info/
+# node
+node_modules/
+apps/web/dist/
+apps/web/test-results/
+apps/web/playwright-report/
+# os/editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/

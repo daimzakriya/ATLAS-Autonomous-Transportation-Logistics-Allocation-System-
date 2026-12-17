@@ -1,0 +1,40 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "VehicleReassigned v1",
+  "type": "object",
+  "properties": {
+    "trip_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "new_trip_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "shipment_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "old_vehicle_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "new_vehicle_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "reason": {
+      "type": "string"
+    },
+    "carrier_org_id": {
+      "type": "string",
+      "format": "uuid"
+    }
+  },
+  "required": [
+    "trip_id",
+    "new_trip_id",
+    "shipment_id"
+  ],
+  "additionalProperties": true
+}

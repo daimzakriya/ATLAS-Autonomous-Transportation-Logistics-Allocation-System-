@@ -1,0 +1,54 @@
+{{- /* Local/kind demo data plane. Single replicas, no HA - never used on AWS (see values-aws.yaml). */ -}}
+{{- define "roados.dp" -}}
+{{- $ := index . 0 }}{{- $name := index . 1 }}{{- $image := index . 2 }}{{- $port := index . 3 }}{{- $args := index . 4 }}{{- $env := index . 5 }}{{- $storage := index . 6 }}
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: roados-{{ $name }}
+  labels: {{- include "roados.labels" $ | nindent 4 }}
+spec:
+  serviceName: roados-{{ $name }}
+  replicas: 1
+  selector: { matchLabels: { app.kubernetes.io/name: roados-{{ $name }} } }
+  template:
+    metadata: { labels: { app.kubernetes.io/name: roados-{{ $name }}, app.kubernetes.io/component: dataplane } }
+    spec:
+      containers:
+        - name: {{ $name }}
+          image: {{ $image }}
+          {{- with $args }}
+          args: {{- toYaml . | nindent 12 }}
+          {{- end }}
+          {{- with $env }}
+          env: {{- toYaml . | nindent 12 }}
+          {{- end }}
+          ports: [{ containerPort: {{ $port }} }]
+          {{- if $storage }}
+          volumeMounts: [{ name: data, mountPath: /data }]
+          {{- end }}
+  {{- if $storage }}
+  volumeClaimTemplates:
+    - metadata: { name: data }
+      spec: { accessModes: [ReadWriteOnce], resources: { requests: { storage: {{ $storage }} } } }
+  {{- end }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: roados-{{ $name }}
+  labels: {{- include "roados.labels" $ | nindent 4 }}
+spec:
+  selector: { app.kubernetes.io/name: roados-{{ $name }} }
+  ports: [{ port: {{ $port }}, targetPort: {{ $port }} }]
+{{- end }}
+{{- if .Values.devDataPlane.enabled }}
+{{- $pg := list (dict "name" "POSTGRES_USER" "value" "roados") (dict "name" "POSTGRES_PASSWORD" "value" "roados") (dict "name" "POSTGRES_DB" "value" "roados") (dict "name" "PGDATA" "value" "/data/pgdata") }}
+{{ include "roados.dp" (list . "postgres" .Values.devDataPlane.postgres.image 5432 list $pg .Values.devDataPlane.postgres.storage) }}
+{{ include "roados.dp" (list . "redis" .Values.devDataPlane.redis.image 6379 list list "") }}
+{{ include "roados.dp" (list . "objectstore" .Values.devDataPlane.objectstore.image 8333 (list "server" "-dir=/data" "-s3" "-s3.port=8333") list "2Gi") }}
+{{ include "roados.dp" (list . "mailpit" .Values.devDataPlane.mailpit.image 1025 list list "") }}
+{{- end }}
+{{- if .Values.redpanda.enabled }}
+{{ include "roados.dp" (list . "redpanda" .Values.redpanda.image 9092 (list "redpanda" "start" "--smp=1" "--memory=512M" "--overprovisioned" "--mode=dev-container" "--kafka-addr=0.0.0.0:9092" "--advertise-kafka-addr=roados-redpanda:9092") list .Values.redpanda.storage) }}
+{{- end }}

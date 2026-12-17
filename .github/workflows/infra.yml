@@ -1,0 +1,29 @@
+name: Infrastructure
+# Plan on every infra PR; apply only by manual dispatch (never automatically - AWS costs money).
+on:
+  pull_request:
+    paths: ["infrastructure/terraform/**"]
+  workflow_dispatch:
+    inputs:
+      action: { type: choice, options: [plan, apply, destroy], default: plan }
+permissions:
+  id-token: write
+  contents: read
+  pull-requests: write
+jobs:
+  terraform:
+    runs-on: ubuntu-latest
+    environment: infrastructure
+    defaults: { run: { working-directory: infrastructure/terraform/envs/staging } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+      - uses: aws-actions/configure-aws-credentials@v4
+        with: { role-to-assume: "${{ vars.AWS_TERRAFORM_ROLE_ARN }}", aws-region: "${{ vars.AWS_REGION }}" }
+      - run: terraform init -input=false
+      - run: terraform plan -input=false -out=tfplan -var github_repository=${{ github.repository }}
+        if: github.event_name == 'pull_request' || inputs.action == 'plan' || inputs.action == 'apply'
+      - run: terraform apply -input=false tfplan
+        if: github.event_name == 'workflow_dispatch' && inputs.action == 'apply'
+      - run: terraform destroy -input=false -auto-approve -var github_repository=${{ github.repository }}
+        if: github.event_name == 'workflow_dispatch' && inputs.action == 'destroy'

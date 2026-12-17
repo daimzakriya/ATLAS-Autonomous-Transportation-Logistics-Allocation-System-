@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ShipmentDelayed v1",
+  "type": "object",
+  "properties": {
+    "trip_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "shipment_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "carrier_org_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "shipper_org_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "delay_minutes": {
+      "type": "integer"
+    },
+    "eta_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "eta_basis": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "trip_id",
+    "shipment_id",
+    "delay_minutes"
+  ],
+  "additionalProperties": true
+}

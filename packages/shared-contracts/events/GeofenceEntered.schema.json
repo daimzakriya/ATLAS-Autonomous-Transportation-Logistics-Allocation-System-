@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "GeofenceEntered v1",
+  "type": "object",
+  "properties": {
+    "trip_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "vehicle_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "geofence_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "kind": {
+      "type": "string"
+    },
+    "carrier_org_id": {
+      "type": "string",
+      "format": "uuid"
+    }
+  },
+  "required": [
+    "trip_id",
+    "vehicle_id",
+    "geofence_id",
+    "kind"
+  ],
+  "additionalProperties": true
+}

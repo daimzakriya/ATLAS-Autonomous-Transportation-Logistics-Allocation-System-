@@ -1,0 +1,75 @@
+name: Deploy
+# Builds immutable images tagged with the commit SHA, pushes to ECR and upgrades the Helm release on EKS.
+# Authentication uses GitHub OIDC -> AWS IAM role (no long-lived AWS keys in GitHub).
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      environment: { type: choice, options: [staging, production], default: staging }
+permissions:
+  id-token: write
+  contents: read
+concurrency:
+  group: deploy-${{ inputs.environment || 'staging' }}
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.environment || 'staging' }}
+    env:
+      AWS_REGION: ${{ vars.AWS_REGION }}
+      CLUSTER: ${{ vars.EKS_CLUSTER_NAME }}
+      TAG: ${{ github.sha }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+      - id: ecr
+        uses: aws-actions/amazon-ecr-login@v2
+      - uses: docker/setup-buildx-action@v3
+      - name: Build & push backend
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: infrastructure/docker/backend.Dockerfile
+          push: true
+          tags: ${{ steps.ecr.outputs.registry }}/roados-backend:${{ env.TAG }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: Build & push web/gateway
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: infrastructure/docker/web.Dockerfile
+          push: true
+          tags: ${{ steps.ecr.outputs.registry }}/roados-web:${{ env.TAG }}
+      - uses: azure/setup-helm@v4
+      - name: Deploy (migrations run as a pre-upgrade hook; --atomic rolls back on failure)
+        run: |
+          aws eks update-kubeconfig --region "$AWS_REGION" --name "$CLUSTER"
+          helm upgrade --install roados infrastructure/helm/roados \
+            --namespace roados --create-namespace \
+            -f infrastructure/helm/roados/values-aws.yaml \
+            --set image.backend.repository=${{ steps.ecr.outputs.registry }}/roados-backend \
+            --set image.backend.tag=$TAG \
+            --set image.web.repository=${{ steps.ecr.outputs.registry }}/roados-web \
+            --set image.web.tag=$TAG \
+            --set s3.bucket=${{ vars.DOCUMENTS_BUCKET }} \
+            --set "serviceAccount.annotations.eks\.amazonaws\.com/role-arn=${{ vars.APP_ROLE_ARN }}" \
+            --set ingress.host=${{ vars.PUBLIC_HOST }} \
+            --set publicWebUrl=https://${{ vars.PUBLIC_HOST }} \
+            --atomic --wait --timeout 10m
+      - name: Verify rollout & readiness
+        run: |
+          for d in roados-api roados-tracking roados-worker roados-web; do kubectl -n roados rollout status deploy/$d --timeout=180s; done
+          kubectl -n roados run smoke-$RANDOM --rm -i --restart=Never --image=curlimages/curl:8.10.1 -- \
+            sh -c 'curl -fsS http://roados-api:8000/health/ready && curl -fsS http://roados-tracking:8000/health/ready && curl -fsS http://roados-web:8080/healthz'
+      - name: Report
+        if: always()
+        run: |
+          echo "### Deploy ${{ job.status }}: \`$TAG\` -> ${{ inputs.environment || 'staging' }}" >> "$GITHUB_STEP_SUMMARY"
+          helm -n roados history roados --max 5 >> "$GITHUB_STEP_SUMMARY" || true

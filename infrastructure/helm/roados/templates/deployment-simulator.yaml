@@ -1,0 +1,28 @@
+{{- if .Values.simulator.enabled }}
+# External GPS device emulator (posts SIMULATED points through the gateway like a telematics provider).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: roados-simulator
+  labels: {{- include "roados.labels" . | nindent 4 }}
+    app.kubernetes.io/name: roados-simulator
+spec:
+  replicas: 1
+  selector: { matchLabels: { app.kubernetes.io/name: roados-simulator } }
+  template:
+    metadata: { labels: { app.kubernetes.io/name: roados-simulator, app.kubernetes.io/part-of: roados } }
+    spec:
+      {{- include "roados.podSecurity" . | nindent 6 }}
+      containers:
+        - name: simulator
+          image: {{ include "roados.backendImage" . }}
+          imagePullPolicy: {{ .Values.image.backend.pullPolicy }}
+          workingDir: /app/simulation
+          command: ["python", "-m", "gps_simulator", "run"]
+          env:
+            - { name: ROADOS_API_URL, value: "http://roados-web:8080" }
+            - name: SIMULATOR_API_KEY
+              valueFrom: { secretKeyRef: { name: {{ .Values.simulator.existingKeySecret }}, key: SIMULATOR_API_KEY, optional: true } }
+          resources: {{- toYaml .Values.simulator.resources | nindent 12 }}
+          {{- include "roados.containerSecurity" . | nindent 10 }}
+{{- end }}

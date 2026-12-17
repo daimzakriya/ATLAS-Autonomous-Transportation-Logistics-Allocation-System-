@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "FuelRecorded v1",
+  "type": "object",
+  "properties": {
+    "fuel_record_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "vehicle_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "org_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "total_amount": {
+      "type": "string",
+      "pattern": "^-?\\d+(\\.\\d+)?$"
+    },
+    "currency": {
+      "type": "string"
+    },
+    "is_anomaly": {
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "fuel_record_id",
+    "vehicle_id",
+    "total_amount"
+  ],
+  "additionalProperties": true
+}

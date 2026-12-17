@@ -1,0 +1,44 @@
+{{- if .Values.networkPolicy.enabled }}
+# Default-deny ingress for RoadOS pods; only the gateway is reachable from outside, backends only from the gateway,
+# the simulator and Prometheus scrapes (same namespace).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: roados-default-deny
+  labels: {{- include "roados.labels" . | nindent 4 }}
+spec:
+  podSelector: { matchLabels: { app.kubernetes.io/part-of: roados } }
+  policyTypes: [Ingress]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: roados-web-ingress
+  labels: {{- include "roados.labels" . | nindent 4 }}
+spec:
+  podSelector: { matchLabels: { app.kubernetes.io/name: roados-web } }
+  ingress: [{ ports: [{ port: 8080 }] }]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: roados-backend-from-gateway
+  labels: {{- include "roados.labels" . | nindent 4 }}
+spec:
+  podSelector: { matchExpressions: [{ key: app.kubernetes.io/name, operator: In, values: [roados-api, roados-tracking, roados-worker] }] }
+  ingress:
+    - from:
+        - podSelector: { matchLabels: { app.kubernetes.io/part-of: roados } }
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: monitoring } }
+{{- if .Values.devDataPlane.enabled }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: roados-dataplane-internal
+  labels: {{- include "roados.labels" . | nindent 4 }}
+spec:
+  podSelector: { matchLabels: { app.kubernetes.io/component: dataplane } }
+  ingress: [{ from: [{ podSelector: { matchLabels: { app.kubernetes.io/part-of: roados } } }] }]
+{{- end }}
+{{- end }}

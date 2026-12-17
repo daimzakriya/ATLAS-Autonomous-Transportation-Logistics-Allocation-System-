@@ -1,0 +1,49 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "RepairCompleted v1",
+  "type": "object",
+  "properties": {
+    "repair_order_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "assignment_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "incident_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "vehicle_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "carrier_org_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "provider_org_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "total_amount": {
+      "type": "string",
+      "pattern": "^-?\\d+(\\.\\d+)?$"
+    },
+    "currency": {
+      "type": "string"
+    },
+    "vehicle_operational": {
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "repair_order_id",
+    "incident_id",
+    "carrier_org_id",
+    "provider_org_id",
+    "total_amount"
+  ],
+  "additionalProperties": true
+}

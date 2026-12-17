@@ -1,0 +1,37 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "GpsSignalLost v1",
+  "type": "object",
+  "properties": {
+    "trip_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "shipment_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "vehicle_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "carrier_org_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "last_point_at": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "silent_minutes": {
+      "type": "integer"
+    }
+  },
+  "required": [
+    "trip_id",
+    "vehicle_id"
+  ],
+  "additionalProperties": true
+}

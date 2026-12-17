@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "DisputeResolved v1",
+  "type": "object",
+  "properties": {
+    "dispute_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "shipment_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "outcome": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "dispute_id",
+    "shipment_id"
+  ],
+  "additionalProperties": true
+}

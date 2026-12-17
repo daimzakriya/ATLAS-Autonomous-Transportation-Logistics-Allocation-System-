@@ -1,0 +1,9 @@
+{
+  "identities": [
+    {
+      "name": "roados-local",
+      "credentials": [{ "accessKey": "roados", "secretKey": "roados-dev-secret" }],
+      "actions": ["Admin", "Read", "List", "Tagging", "Write"]
+    }
+  ]
+}

@@ -1,0 +1,226 @@
+# RoadOS local platform.
+#
+#   docker compose up -d                      -> data plane only (postgres/postgis, redis, redpanda, objectstore, mailpit)
+#   docker compose --profile app up -d        -> + api, tracking, worker, gateway (web + API gateway), simulator
+#   docker compose --profile observability up -d   -> + prometheus, grafana, loki, promtail, otel-collector, jaeger
+#   docker compose --profile routing up -d    -> + OSRM with a real Pakistan road network (one-off ~200 MB download)
+#
+# Host ports are deliberately non-default so RoadOS can run beside other local stacks.
+name: roados
+
+x-app-env: &app-env
+  ROADOS_ENV: local
+  DATABASE_URL: postgresql+psycopg://roados:roados@postgres:5432/roados
+  REDIS_URL: redis://redis:6379/0
+  KAFKA_BOOTSTRAP_SERVERS: redpanda:9092
+  EVENT_BUS: kafka
+  S3_ENDPOINT_URL: http://objectstore:8333
+  S3_BUCKET: roados-documents
+  S3_ACCESS_KEY: roados
+  S3_SECRET_KEY: roados-dev-secret
+  SMTP_HOST: mailpit
+  SMTP_PORT: "1025"
+  JWT_SECRET: ${JWT_SECRET:-local-dev-only-change-me-0123456789abcdef}
+  OSRM_URL: ${OSRM_URL:-}
+  OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}  # e.g. http://jaeger:4318 with the observability profile
+  PUBLIC_WEB_URL: http://localhost:8080
+
+services:
+  postgres:
+    image: postgis/postgis:16-3.4
+    environment:
+      POSTGRES_USER: roados
+      POSTGRES_PASSWORD: roados
+      POSTGRES_DB: roados
+    ports: ["55432:5432"]
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./infrastructure/docker/postgres/init.sql:/docker-entrypoint-initdb.d/10-init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U roados -d roados"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    command: ["postgres", "-c", "max_connections=200", "-c", "shared_buffers=256MB"]
+
+  redis:
+    image: redis:7.4-alpine
+    ports: ["56379:6379"]
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes: [redisdata:/data]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      retries: 20
+
+  redpanda:
+    image: docker.redpanda.com/redpandadata/redpanda:v24.2.7
+    command:
+      - redpanda
+      - start
+      - --smp=1
+      - --memory=512M
+      - --overprovisioned
+      - --node-id=0
+      - --kafka-addr=internal://0.0.0.0:9092,external://0.0.0.0:19092
+      - --advertise-kafka-addr=internal://redpanda:9092,external://localhost:19092
+      - --rpc-addr=redpanda:33145
+      - --advertise-rpc-addr=redpanda:33145
+      - --mode=dev-container
+    ports: ["19092:19092", "59644:9644"]
+    volumes: [redpandadata:/var/lib/redpanda/data]
+    healthcheck:
+      test: ["CMD-SHELL", "rpk cluster health | grep -E 'Healthy:.+true' || exit 1"]
+      interval: 10s
+      retries: 20
+
+  # S3-compatible object storage (SeaweedFS). MinIO community images are no longer published.
+  objectstore:
+    image: chrislusf/seaweedfs:3.80
+    command: ["server", "-dir=/data", "-s3", "-s3.port=8333", "-s3.config=/etc/seaweedfs/s3.json", "-master.volumeSizeLimitMB=256"]
+    ports: ["58333:8333"]
+    volumes:
+      - objectdata:/data
+      - ./infrastructure/docker/seaweedfs/s3.json:/etc/seaweedfs/s3.json:ro
+
+  mailpit:
+    image: axllent/mailpit:v1.20
+    ports: ["58025:8025", "51025:1025"]
+
+  # ---------------------------------------------------------------- application
+  migrate:
+    profiles: ["app"]
+    build: { context: ., dockerfile: infrastructure/docker/backend.Dockerfile }
+    image: roados/backend:local
+    environment: *app-env
+    command: ["alembic", "upgrade", "head"]
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  api:
+    profiles: ["app"]
+    image: roados/backend:local
+    environment: *app-env
+    command: ["roados", "api", "--port", "8000", "--workers", "2"]
+    restart: unless-stopped
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+      redpanda: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request;urllib.request.urlopen('http://localhost:8000/health/ready')"]
+      interval: 10s
+      retries: 10
+
+  tracking:
+    profiles: ["app"]
+    image: roados/backend:local
+    environment: *app-env
+    command: ["roados", "tracking", "--port", "8000"]
+    restart: unless-stopped
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+      redpanda: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request;urllib.request.urlopen('http://localhost:8000/health/ready')"]
+      interval: 10s
+      retries: 10
+
+  worker:
+    profiles: ["app"]
+    image: roados/backend:local
+    environment: *app-env
+    command: ["roados", "worker", "--metrics-port", "9100"]
+    restart: unless-stopped
+    healthcheck: { test: ["CMD", "python", "-c", "import urllib.request;urllib.request.urlopen('http://localhost:9100/')"], interval: 30s }
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redpanda: { condition: service_healthy }
+
+  gateway:
+    profiles: ["app"]
+    build: { context: ., dockerfile: infrastructure/docker/web.Dockerfile }
+    image: roados/web:local
+    ports: ["8080:8080"]
+    depends_on: [api, tracking]
+
+  # External GPS device emulator. Keys come from `roados seed` (.demo-keys.json) or SIMULATOR_API_KEY.
+  simulator:
+    profiles: ["app"]
+    image: roados/backend:local
+    environment:
+      ROADOS_API_URL: http://gateway:8080
+      SIMULATOR_API_KEY: ${SIMULATOR_API_KEY:-}
+      SIMULATOR_KEYS_FILE: /keys/demo-keys.json
+    volumes: ["./.demo-keys.json:/keys/demo-keys.json:ro"]
+    command: ["python", "-m", "gps_simulator", "run"]
+    working_dir: /app/simulation
+    restart: unless-stopped
+    healthcheck: { disable: true }
+    depends_on: [gateway]
+
+  # ---------------------------------------------------------------- observability
+  prometheus:
+    profiles: ["observability"]
+    image: prom/prometheus:v2.54.1
+    volumes:
+      - ./infrastructure/monitoring/prometheus:/etc/prometheus:ro
+    command: ["--config.file=/etc/prometheus/prometheus.yml", "--storage.tsdb.retention.time=3d"]
+    ports: ["59090:9090"]
+
+  grafana:
+    profiles: ["observability"]
+    image: grafana/grafana:11.2.2
+    environment:
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-roados-local}
+    volumes:
+      - ./infrastructure/monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./infrastructure/monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    ports: ["53000:3000"]
+
+  loki:
+    profiles: ["observability"]
+    image: grafana/loki:3.2.0
+    command: ["-config.file=/etc/loki/local-config.yaml"]
+    ports: ["53100:3100"]
+
+  promtail:
+    profiles: ["observability"]
+    image: grafana/promtail:3.2.0
+    volumes:
+      - ./infrastructure/monitoring/promtail/config.yml:/etc/promtail/config.yml:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    command: ["-config.file=/etc/promtail/config.yml"]
+
+  jaeger:
+    profiles: ["observability"]
+    image: jaegertracing/all-in-one:1.62.0
+    environment:
+      COLLECTOR_OTLP_ENABLED: "true"
+    ports: ["56686:16686", "54317:4317", "54318:4318"]
+
+  # ---------------------------------------------------------------- routing (real road network)
+  osrm-init:
+    profiles: ["routing"]
+    image: ghcr.io/project-osrm/osrm-backend:v5.27.1
+    volumes: [osrmdata:/data, ./infrastructure/docker/osrm:/scripts:ro]
+    entrypoint: ["/bin/sh", "/scripts/prepare.sh"]
+
+  osrm:
+    profiles: ["routing"]
+    image: ghcr.io/project-osrm/osrm-backend:v5.27.1
+    volumes: [osrmdata:/data]
+    command: ["osrm-routed", "--algorithm", "mld", "--max-table-size", "1000", "/data/pakistan-latest.osrm"]
+    ports: ["55000:5000"]
+    depends_on:
+      osrm-init: { condition: service_completed_successfully }
+
+volumes:
+  pgdata:
+  redisdata:
+  redpandadata:
+  objectdata:
+  osrmdata:

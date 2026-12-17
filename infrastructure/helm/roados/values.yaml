@@ -1,0 +1,77 @@
+# Default values (local kind). AWS overrides: values-aws.yaml.
+image:
+  backend: { repository: roados/backend, tag: local, pullPolicy: IfNotPresent }
+  web: { repository: roados/web, tag: local, pullPolicy: IfNotPresent }
+
+env: local                     # ROADOS_ENV
+eventBus: kafka
+publicWebUrl: http://roados.localhost
+kafkaBootstrap: roados-redpanda:9092
+otlpEndpoint: ""               # e.g. http://jaeger-collector.observability:4318
+osrmUrl: ""
+
+# Secrets: either let the chart create one from these values (local only) or reference an existing Secret
+# (on AWS it is synced from Secrets Manager by External Secrets / CSI driver).
+secrets:
+  create: true
+  existingSecret: ""
+  databaseUrl: postgresql+psycopg://roados:roados@roados-postgres:5432/roados
+  redisUrl: redis://roados-redis:6379/0
+  jwtSecret: local-kind-only-change-me-0123456789abcdef
+  s3AccessKey: roados
+  s3SecretKey: roados-dev-secret
+
+s3:
+  endpointUrl: http://roados-objectstore:8333   # empty on AWS (uses IAM role + real S3)
+  bucket: roados-documents
+  region: us-east-1
+smtp: { host: roados-mailpit, port: "1025" }
+
+serviceAccount:
+  create: true
+  annotations: {}              # AWS: eks.amazonaws.com/role-arn for IRSA (S3 + Secrets Manager)
+
+api:
+  replicas: 2
+  resources: { requests: { cpu: 100m, memory: 256Mi }, limits: { cpu: "1", memory: 512Mi } }
+  hpa: { enabled: true, min: 2, max: 6, cpu: 70 }
+  pdb: { enabled: true, minAvailable: 1 }
+tracking:
+  replicas: 2
+  resources: { requests: { cpu: 100m, memory: 256Mi }, limits: { cpu: "1", memory: 512Mi } }
+  hpa: { enabled: true, min: 2, max: 8, cpu: 65 }
+  pdb: { enabled: true, minAvailable: 1 }
+worker:
+  replicas: 1
+  resources: { requests: { cpu: 100m, memory: 256Mi }, limits: { cpu: 500m, memory: 512Mi } }
+web:
+  replicas: 2
+  resources: { requests: { cpu: 25m, memory: 32Mi }, limits: { cpu: 250m, memory: 128Mi } }
+simulator:
+  enabled: true
+  existingKeySecret: roados-simulator   # Secret with key SIMULATOR_API_KEY (comma-separated keys)
+  resources: { requests: { cpu: 25m, memory: 64Mi }, limits: { cpu: 250m, memory: 128Mi } }
+
+ingress:
+  enabled: true
+  className: nginx
+  host: roados.localhost
+  annotations: {}
+  tls: []
+
+networkPolicy: { enabled: true }
+prometheusRule: { enabled: false }     # requires the Prometheus Operator CRDs
+serviceMonitor: { enabled: false }
+
+# In-cluster data plane for local/kind demos ONLY. On AWS use RDS / ElastiCache / S3 / Redpanda below.
+devDataPlane:
+  enabled: true
+  postgres: { image: postgis/postgis:16-3.4, storage: 5Gi }
+  redis: { image: redis:7.4-alpine }
+  objectstore: { image: chrislusf/seaweedfs:3.80 }
+  mailpit: { image: axllent/mailpit:v1.20 }
+# Single-broker Redpanda (dev mode) - also used on AWS as the cost-aware alternative to MSK.
+redpanda:
+  enabled: true
+  image: docker.redpanda.com/redpandadata/redpanda:v24.2.7
+  storage: 5Gi
