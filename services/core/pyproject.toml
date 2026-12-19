@@ -8,7 +8,7 @@ version = "0.1.0"
 description = "ATLAS - Intelligent Freight, Fleet & Roadside Operations Platform (backend)"
 requires-python = ">=3.12"
 dependencies = [
-  "fastapi==0.115.6",
+  "fastapi==0.168.3",
   "uvicorn[standard]==0.32.1",
   "pydantic[email]==2.10.3",
   "pydantic-settings==2.6.1",
@@ -20,16 +20,16 @@ dependencies = [
   "redis==5.2.1",
   "confluent-kafka==2.6.1",
   "argon2-cffi==23.1.0",
-  "PyJWT==2.10.1",
-  "python-multipart==0.0.19",
+  "PyJWT==2.15.1",
+  "python-multipart==0.0.37",
   "boto3==1.35.81",
   "httpx==0.28.1",
   "prometheus-client==0.21.1",
   "filetype==1.2.0",
-  "opentelemetry-sdk==1.29.0",
-  "opentelemetry-exporter-otlp-proto-http==1.29.0",
-  "opentelemetry-instrumentation-fastapi==0.50b0",
-  "opentelemetry-instrumentation-sqlalchemy==0.50b0",
+  "opentelemetry-sdk==1.46.2",
+  "opentelemetry-exporter-otlp-proto-http==1.46.2",
+  "opentelemetry-instrumentation-fastapi==0.67b2",
+  "opentelemetry-instrumentation-sqlalchemy==0.67b2",
   "jsonschema==4.23.0",
 ]
 
