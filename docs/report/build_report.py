@@ -23,7 +23,11 @@ def img(name: str, caption: str, cls: str = "") -> str:
 
 
 def chapter(num: str, kicker: str, title: str, body: str) -> str:
-    return f'<section class="page"><div class="kicker">{num} · {kicker}</div><h1>{title}</h1>{body}</section>'
+    brk = " brk" if num in ("Contents", "03", "05", "08", "11") and title not in BRK_SKIP else ""
+    return f'<section class="page{brk}"><div class="kicker">{num} · {kicker}</div><h1>{title}</h1>{body}</section>'
+
+
+BRK_SKIP = {"Control tower", "Dispatch and trips", "Shipments and the marketplace", "Marketplace, fleet and drivers", "Vehicles, drivers and maintenance", "Roadside assistance", "Finance", "Customers, drivers and settings", "What the load test found"}
 
 
 def tiles(items: list[tuple[str, str]]) -> str:
@@ -51,7 +55,8 @@ CSS = """
 @page { size: A4; }
 * { box-sizing: border-box; }
 body { margin: 0; font-family: "Segoe UI", "Inter", system-ui, sans-serif; color: #1c2333; font-size: 10.5pt; line-height: 1.5; }
-.page { page-break-before: always; padding: 2mm 6mm 0; }
+.page { padding: 2mm 6mm 0; margin-top: 7mm; }
+.page.brk { page-break-before: always; margin-top: 0; }
 .cover { background: #000; color: #fff; padding: 18mm 16mm; height: 268mm; overflow: hidden; position: relative; border-radius: 4mm; }
 .cover .top { display: flex; justify-content: space-between; align-items: center; }
 .cover .top img.giki { width: 26mm; }
@@ -89,8 +94,8 @@ table { width: 100%; border-collapse: collapse; margin: 3mm 0 4mm; font-size: 9.
 th { text-align: left; color: #5d6780; font-weight: 600; border-bottom: 2px solid #e1e5ee; padding: 2mm 2.5mm; }
 td { border-bottom: 1px solid #eef0f5; padding: 2mm 2.5mm; vertical-align: top; }
 td.good, .good { color: #138a4a; font-weight: 700; } .bad { color: #c0392b; font-weight: 600; }
-.screen { page-break-inside: avoid; margin-bottom: 3mm; }
-.screen figure img { max-height: 84mm; width: auto; max-width: 100%; display: block; margin: 0 auto; }
+.screen { margin-bottom: 3mm; }
+.screen figure img { max-height: 96mm; width: auto; max-width: 100%; display: block; margin: 0 auto; }
 .how { background: #f6f8fb; border-radius: 2mm; padding: 2.5mm 4mm; font-size: 9.5pt; }
 .how ul { margin: 1mm 0 0; padding-left: 5mm; }
 pre { background: #0d1117; color: #d6deeb; padding: 3mm 4mm; border-radius: 2mm; font-size: 7.8pt; line-height: 1.4; overflow: hidden; white-space: pre-wrap; }
