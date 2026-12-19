@@ -16,6 +16,8 @@ concurrency:
 
 jobs:
   deploy:
+    # Skipped until the AWS repository variables exist (docs/deployment/AWS_DEPLOYMENT.md, section 4).
+    if: vars.AWS_DEPLOY_ROLE_ARN != ''
     runs-on: ubuntu-latest
     environment: ${{ inputs.environment || 'staging' }}
     env:
