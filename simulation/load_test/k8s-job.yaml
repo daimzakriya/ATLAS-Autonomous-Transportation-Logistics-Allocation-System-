@@ -1,0 +1,53 @@
+# Load test inside the cluster (no internet latency between client and service). Shards run in parallel; each
+# prints its raw JSON report between markers, merge them with:  python -m load_test.merge shard*.json
+#   sed "s|IMAGE|<ecr>/roados-backend:<tag>|" simulation/load_test/k8s-job.yaml | kubectl -n roados apply -f -
+# The API rate limiter treats the shards as a few clients: disable it for the run
+# (kubectl -n roados set env deploy/roados-api deploy/roados-tracking RATE_LIMIT_ENABLED=false) and re-enable after.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: roados-loadtest
+  labels: { app.kubernetes.io/part-of: roados, app.kubernetes.io/name: roados-loadtest }
+spec:
+  completions: 3
+  parallelism: 3
+  completionMode: Indexed
+  backoffLimit: 0
+  ttlSecondsAfterFinished: 3600
+  template:
+    metadata:
+      labels: { app.kubernetes.io/name: roados-loadtest }
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      securityContext: { runAsNonRoot: true, runAsUser: 10001, seccompProfile: { type: RuntimeDefault } }
+      containers:
+        - name: loadtest
+          image: IMAGE
+          workingDir: /app/simulation
+          env:
+            - name: SIMULATOR_API_KEY
+              valueFrom: { secretKeyRef: { name: roados-simulator, key: SIMULATOR_API_KEY } }
+            - { name: DEMO_PASSWORD, value: "RoadOS-Demo-2026!" }   # seeded demo accounts (services/core/roados/seed.py)
+            - { name: USERS, value: "14" }
+            - { name: TRUCKS, value: "140" }
+            - { name: DURATION, value: "240" }
+          command: ["sh", "-c"]
+          args:
+            - |
+              set -e
+              python - <<'PY'
+              import json, os, urllib.request
+              out = {"password": os.environ["DEMO_PASSWORD"], "simulator_api_keys": {}}
+              for k in os.environ["SIMULATOR_API_KEY"].split(","):
+                  req = urllib.request.Request("http://roados-api:8000/api/v1/organizations/me", headers={"X-API-Key": k})
+                  out["simulator_api_keys"][json.load(urllib.request.urlopen(req))["name"]] = k
+              json.dump(out, open("/tmp/keys.json", "w"))
+              PY
+              python -m load_test --base http://roados-web:8080 --keys-file /tmp/keys.json --users "$USERS" \
+                --trucks "$TRUCKS" --duration "$DURATION" --raw --no-slo --json /tmp/report.json
+              echo "==REPORT-BEGIN=="; cat /tmp/report.json; echo; echo "==REPORT-END=="
+          resources: { requests: { cpu: 200m, memory: 256Mi }, limits: { cpu: "1", memory: 512Mi } }
+          securityContext: { allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: { drop: ["ALL"] } }
+          volumeMounts: [{ name: tmp, mountPath: /tmp }]
+      volumes: [{ name: tmp, emptyDir: {} }]

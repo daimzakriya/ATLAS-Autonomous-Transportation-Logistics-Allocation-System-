@@ -31,7 +31,7 @@ function Shell({ title, back, children }: { title: string; back?: boolean; child
       <header className="sticky top-0 z-20 bg-ink-950 px-4 pb-3 pt-[max(env(safe-area-inset-top),0.75rem)] text-white">
         <div className="flex items-center justify-between">
           {back ? <button onClick={() => nav("/driver")} className="flex items-center gap-1 text-sm text-slate-300"><ChevronLeft className="h-5 w-5" />Jobs</button>
-            : <div className="flex items-center gap-2"><Truck className="h-5 w-5 text-brand-400" /><span className="font-semibold">RoadOS Driver</span></div>}
+            : <div className="flex items-center gap-2"><Truck className="h-5 w-5 text-brand-400" /><span className="font-semibold">ATLAS Driver</span></div>}
           <div className="flex items-center gap-3 text-xs">
             {!online && <span className="flex items-center gap-1 rounded bg-amber-500 px-2 py-0.5 font-medium text-black"><CloudOff className="h-3.5 w-3.5" />Offline</span>}
             {queued > 0 && <button onClick={() => flush()} className="rounded bg-violet-500 px-2 py-0.5 font-medium">{queued} queued</button>}

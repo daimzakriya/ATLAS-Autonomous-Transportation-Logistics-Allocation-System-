@@ -6,7 +6,7 @@ Providers:
 * CorridorProvider - built-in approximate corridor graph (see pakistan.py), used when OSRM is not configured or fails.
 
 Every result states `provider`, `geometry_quality` and `eta_basis`. ETAs are ROUTING_ESTIMATEs: no live traffic data
-is used anywhere in RoadOS.
+is used anywhere in ATLAS.
 """
 from __future__ import annotations
 

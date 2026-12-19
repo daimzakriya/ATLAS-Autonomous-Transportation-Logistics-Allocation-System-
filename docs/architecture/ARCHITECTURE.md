@@ -1,4 +1,4 @@
-# RoadOS — System Architecture
+# ATLAS — System Architecture
 
 > Describes the code in this repository as built. Feature-by-feature status and test evidence: `docs/STATUS.md`.
 > Generated, always-current references: `EVENTS.md` (event catalogue), `SHIPMENT_LIFECYCLE.md` (state machine),
@@ -7,7 +7,7 @@
 
 ## 1. Context
 
-RoadOS connects shippers (business customers), carriers (trucking companies and owner-operators) with their
+ATLAS connects shippers (business customers), carriers (trucking companies and owner-operators) with their
 dispatchers, fleet managers and drivers, roadside service providers, shipment recipients and platform administrators
 in one multi-tenant platform. Three product surfaces share one identity, tenancy, event and billing core:
 

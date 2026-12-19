@@ -8,7 +8,7 @@
 | "Simulation mode — N trips queued; simulator not reporting" | Start the simulator (`make simulator` or `docker compose up -d simulator`); after re-seeding restart it so it reads the new `.demo-keys.json` |
 | Simulated trucks don't move after a restart | Runs abandoned by a crashed simulator are reclaimed after 2 minutes |
 | Gateway 502 after recreating containers | Fixed: nginx re-resolves upstreams (`resolver` + variables). Rebuild the web image if you run an old one |
-| Port 8000 already in use | Another local app uses it; RoadOS dev API runs on 8010 |
+| Port 8000 already in use | Another local app uses it; ATLAS dev API runs on 8010 |
 | Dispatch shows "no eligible trucks" | Expand "why?" — every exclusion has a reason (capacity, category, expired documents, overlapping reservation, maintenance) |
 | Events not processed in containers | `docker exec roados-redpanda-1 rpk group list`; check worker logs; System health → dead letters (Replay) |
 | `alembic check` fails in CI | Models changed without a migration: `alembic revision --autogenerate -m "..."` and review it |

@@ -1,6 +1,6 @@
 # Cost management
 
-Everything RoadOS needs runs locally for free (Docker Compose, kind). Use AWS only for the cloud demonstration window.
+Everything ATLAS needs runs locally for free (Docker Compose, kind). Use AWS only for the cloud demonstration window.
 
 ## Expected AWS cost drivers (staging defaults, ap-south-1)
 
@@ -10,15 +10,15 @@ free-tier eligibility depends on your account and is not assumed.
 | Resource | Approx. | Notes |
 |---|---|---|
 | EKS control plane | ~USD 0.10/h (~73/month) | Billed while the cluster exists, even with 0 nodes |
-| 2 × t3.medium SPOT nodes | ~USD 0.03/h total | Scale to 0 with `scripts/aws-pause.sh` |
+| 2 × t3.large SPOT nodes (8 GiB, needed for the OSRM graph build) | ~USD 0.06/h total | Scale to 0 with `scripts/aws-pause.sh` |
 | Application Load Balancer | ~USD 0.02–0.03/h + LCUs | Exists while the Ingress exists |
 | RDS db.t4g.micro + 20 GB gp3 | ~USD 0.02/h + storage | Can be stopped for up to 7 days |
 | ElastiCache cache.t4g.micro | ~USD 0.02/h | Cannot be stopped; destroy when idle |
 | NAT gateway (if `enable_nat=true`) | ~USD 0.05–0.06/h + data | Disabled by default |
-| EBS (Redpanda 5 GB, node disks) | small | |
+| EBS gp3 (Redpanda 5 GB, OSRM 10 GB, node disks) | ~USD 0.10/day | Kept while paused, so OSRM restarts without a rebuild |
 | S3, ECR, Secrets Manager, CloudWatch | cents to a few dollars | log retention 7 days |
 
-Rough total while running with defaults: **~USD 5–6 per day**; paused (nodes 0, RDS stopped): ~USD 3 per day
+Rough total while running with defaults: **~USD 6–7 per day**; paused (nodes 0, RDS stopped): ~USD 3 per day
 (EKS + ALB + Redis); destroyed: ~0 (only remote-state bucket if you created one).
 
 ## Controls

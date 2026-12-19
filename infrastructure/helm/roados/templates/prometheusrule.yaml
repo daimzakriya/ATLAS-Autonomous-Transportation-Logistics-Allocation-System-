@@ -15,6 +15,12 @@ metadata:
   name: roados
   labels: {{- include "roados.labels" . | nindent 4 }}
 spec:
-  selector: { matchLabels: { app.kubernetes.io/part-of: roados } }
-  podMetricsEndpoints: [{ port: http, path: /metrics }]
+  # Only the processes that export metrics (web gateway and OSRM have none: scraping them only raises TargetDown).
+  # "metrics" is the GPS consumer's port: in its own deployment, or the tracking supervisor process.
+  selector:
+    matchExpressions:
+      - { key: app.kubernetes.io/name, operator: In, values: [roados-api, roados-tracking, roados-tracking-consumer, roados-worker] }
+  podMetricsEndpoints:
+    - { port: http, path: /metrics }
+    - { port: metrics, path: /metrics }
 {{- end }}

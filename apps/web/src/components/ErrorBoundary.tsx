@@ -19,7 +19,7 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, { error: E
     const isChunk = /Loading chunk|Failed to fetch dynamically imported module|Importing a module script failed/i.test(error.message);
     return (
       <div role="alert" className="mx-auto mt-16 max-w-md rounded-xl border border-red-200 bg-white p-6 text-center shadow-sm">
-        <h2 className="text-lg font-semibold text-slate-900">{isChunk ? "RoadOS was updated" : "Something went wrong on this screen"}</h2>
+        <h2 className="text-lg font-semibold text-slate-900">{isChunk ? "ATLAS was updated" : "Something went wrong on this screen"}</h2>
         <p className="mt-2 text-sm text-slate-600">
           {isChunk ? "A newer version is available. Reload to continue." : "Your data is safe. Reload the page, or go back and try again."}
         </p>

@@ -1,4 +1,4 @@
-# RoadOS diagrams
+# ATLAS diagrams
 
 All diagrams describe implemented components only. Generated diagrams: ER diagram in `../database/SCHEMA.md`,
 shipment state machine in `SHIPMENT_LIFECYCLE.md`. Runtime component diagram: `ARCHITECTURE.md` §3.
@@ -71,7 +71,7 @@ dispatch (flag affected trips); `DisputeOpened/Resolved` → billing (hold/relea
 ```mermaid
 sequenceDiagram
   actor C as Shipper
-  participant API as RoadOS API
+  participant API as ATLAS API
   participant DB as PostgreSQL
   participant W as Worker / Kafka
   actor P as Carriers
@@ -113,7 +113,7 @@ sequenceDiagram
 ```mermaid
 sequenceDiagram
   actor Dr as Driver (PWA)
-  participant API as RoadOS API
+  participant API as ATLAS API
   participant W as Worker / Kafka
   actor Di as Dispatcher
   actor Pr as Roadside provider
@@ -162,7 +162,7 @@ flowchart TB
   user((Users / devices)) --> r53[Route 53 + ACM]
   r53 --> alb[Application Load Balancer<br/>AWS Load Balancer Controller]
   subgraph vpc["VPC 10.40.0.0/16 (2 AZs)"]
-    subgraph eks["EKS (managed node group, spot t3.medium x2, scalable to 0)"]
+    subgraph eks["EKS (managed node group, spot t3.large x2, scalable to 0)"]
       web[roados-web x2<br/>gateway] --> apip[roados-api x2-6 HPA]
       web --> trk[roados-tracking x2-8 HPA]
       wkr[roados-worker]

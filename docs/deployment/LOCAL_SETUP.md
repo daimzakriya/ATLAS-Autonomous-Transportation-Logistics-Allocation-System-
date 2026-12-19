@@ -13,7 +13,7 @@ docker compose --profile app run --rm -v "$PWD:/out" -e ROADOS_DEMO_KEYS_FILE=/o
 docker compose restart simulator           # picks up the simulator keys written to .demo-keys.json
 ```
 
-Open **http://localhost:8080**. Sign in with a demo account (password `RoadOS-Demo-2026!`, see the login page).
+Open **http://localhost:8080**. Sign in with a demo account (password `ATLAS-Demo-2026!`, see the login page).
 The simulator reads `.demo-keys.json` written by `make seed`; restart it after seeding: `docker compose restart simulator`.
 
 ## Option B — host processes (fastest edit/run loop)
@@ -39,7 +39,7 @@ make simulator  # drives the queued demo trips with SIMULATED GPS
 | Redis | 56379 | |
 | Redpanda (Kafka) | 19092 | `docker exec roados-redpanda-1 rpk group list` |
 | S3 (SeaweedFS) | 58333 | |
-| Mailpit UI | 58025 | every e-mail RoadOS sends locally lands here |
+| Mailpit UI | 58025 | every e-mail ATLAS sends locally lands here |
 | Prometheus / Grafana / Jaeger | 59090 / 53000 / 56686 | `make observability` |
 | OSRM | 55000 | `make routing` (downloads ~160 MB OpenStreetMap extract for Pakistan) |
 
@@ -55,7 +55,7 @@ docker compose --profile app up -d             # recreates api/tracking/worker w
 New routes then follow real roads and are labelled `ROAD_NETWORK` / provider `osrm` (car-profile durations ×1.25 for
 trucks; still no live traffic). Trips created before switching keep the route they were planned with; use
 **Recalculate route** on a trip to re-plan it. Without OSRM, routes use the built-in corridor graph and are labelled
-`APPROXIMATE_CORRIDOR`. If OSRM stops responding, RoadOS falls back to the corridor graph automatically.
+`APPROXIMATE_CORRIDOR`. If OSRM stops responding, ATLAS falls back to the corridor graph automatically.
 
 ## Reset the demo
 

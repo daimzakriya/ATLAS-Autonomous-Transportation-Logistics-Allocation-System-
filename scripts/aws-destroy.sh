@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Removes ALL RoadOS AWS resources for the environment (data is deleted). Asks for confirmation.
+# Removes ALL ATLAS AWS resources for the environment (data is deleted). Asks for confirmation.
 set -euo pipefail
 cd "$(dirname "$0")/../infrastructure/terraform/envs/staging"
 read -r -p "Destroy roados-staging and all its data? Type 'destroy': " ok

@@ -29,7 +29,7 @@ for mapper in Base.registry.mappers:
 def events() -> None:
     out = ROOT / "packages" / "shared-contracts" / "events"
     out.mkdir(parents=True, exist_ok=True)
-    envelope = {"$schema": "https://json-schema.org/draft/2020-12/schema", "title": "RoadOS event envelope", "type": "object",
+    envelope = {"$schema": "https://json-schema.org/draft/2020-12/schema", "title": "ATLAS event envelope", "type": "object",
                 "required": ["event_id", "event_type", "event_version", "occurred_at", "producer", "correlation_id", "payload"],
                 "properties": {"event_id": {"type": "string", "format": "uuid"}, "event_type": {"type": "string"},
                                "event_version": {"type": "integer"}, "occurred_at": {"type": "string", "format": "date-time"},

@@ -21,7 +21,7 @@ variable "enable_nat" {
 }
 variable "node_instance_types" {
   type    = list(string)
-  default = ["t3.medium"]
+  default = ["t3.large", "t3a.large"] # 8 GiB: OSRM graph build needs >3 GiB; two types widen Spot capacity
 }
 variable "node_capacity_type" {
   type    = string
@@ -53,4 +53,14 @@ variable "kafka_instance_type" {
   type        = string
   default     = "kafka.t3.small"
   description = "MSK broker size (2 brokers in staging, one per AZ)."
+}
+variable "db_backup_retention_days" {
+  type        = number
+  default     = 3
+  description = "RDS automated backup retention. AWS free-plan accounts allow at most 1."
+}
+variable "cluster_admin_role_arns" {
+  type        = list(string)
+  default     = []
+  description = "IAM role ARNs (with path) that get Kubernetes cluster-admin, e.g. the role you run Terraform with."
 }

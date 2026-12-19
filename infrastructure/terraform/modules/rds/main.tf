@@ -23,13 +23,13 @@ resource "aws_db_subnet_group" "this" {
 
 resource "aws_security_group" "db" {
   name        = "${var.name}-db"
-  description = "RoadOS PostgreSQL - from EKS only"
+  description = "ATLAS PostgreSQL - from EKS only"
   vpc_id      = var.vpc_id
   tags        = var.tags
 }
 
 resource "aws_vpc_security_group_ingress_rule" "from_eks" {
-  for_each                     = toset(var.allowed_security_group_ids)
+  for_each                     = { for i, id in var.allowed_security_group_ids : tostring(i) => id } # static keys: IDs are unknown until apply
   security_group_id            = aws_security_group.db.id
   referenced_security_group_id = each.value
   from_port                    = 5432
@@ -46,8 +46,9 @@ resource "aws_db_parameter_group" "this" {
   name   = "${var.name}-pg16"
   family = "postgres16"
   parameter {
-    name  = "rds.force_ssl"
-    value = "1"
+    name         = "rds.force_ssl"
+    value        = "1"
+    apply_method = "pending-reboot" # static parameter: AWS stores it this way, so declaring it avoids a permanent diff
   }
   tags = var.tags
 }

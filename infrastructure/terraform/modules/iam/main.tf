@@ -1,4 +1,4 @@
-# GitHub Actions OIDC deploy role (no long-lived AWS keys in GitHub) + IRSA role for the RoadOS pods.
+# GitHub Actions OIDC deploy role (no long-lived AWS keys in GitHub) + IRSA role for the ATLAS pods.
 variable "name" { type = string }
 variable "github_repository" { type = string } # "owner/repo"
 variable "deploy_branch" { type = string }

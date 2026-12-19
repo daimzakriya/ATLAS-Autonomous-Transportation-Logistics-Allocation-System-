@@ -178,7 +178,7 @@ def _send_email(to: str, subject: str, body: str) -> None:
     msg["From"] = s.smtp_from
     msg["To"] = to
     msg["Subject"] = subject
-    msg.set_content(body + "\n\n-- \nRoadOS notifications. Manage preferences in Settings > Notifications.")
+    msg.set_content(body + "\n\n-- \nATLAS notifications. Manage preferences in Settings > Notifications.")
     with smtplib.SMTP(s.smtp_host, s.smtp_port, timeout=s.smtp_timeout_seconds) as smtp:
         smtp.send_message(msg)
 

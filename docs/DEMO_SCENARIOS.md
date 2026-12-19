@@ -1,7 +1,7 @@
 # Demonstration scenarios
 
 Reset first: `make seed` (≈2 min, recreates all demo data through the API). Password for every demo account:
-`RoadOS-Demo-2026!`.
+`ATLAS-Demo-2026!`.
 
 | Account | Role |
 |---|---|

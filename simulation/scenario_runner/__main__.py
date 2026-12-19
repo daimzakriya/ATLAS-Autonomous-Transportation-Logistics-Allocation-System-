@@ -1,4 +1,4 @@
-"""RoadOS demonstration scenarios, executed through the public API exactly as users would.
+"""ATLAS demonstration scenarios, executed through the public API exactly as users would.
 
     python -m scenario_runner all --api http://localhost:8080
     python -m scenario_runner standard-delivery | breakdown | marketplace | maintenance | route-deviation
@@ -19,7 +19,7 @@ from datetime import UTC, datetime, timedelta
 
 import httpx
 
-PASSWORD = "RoadOS-Demo-2026!"  # noqa: S105 - documented demo-only credential
+PASSWORD = "ATLAS-Demo-2026!"  # noqa: S105 - documented demo-only credential
 
 
 class Fail(Exception):

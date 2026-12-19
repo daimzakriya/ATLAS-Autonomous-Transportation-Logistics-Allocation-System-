@@ -121,7 +121,7 @@ export function AppShell() {
         <Link to="/" className="flex items-center gap-2.5 px-5 py-5">
           <img src="/favicon.svg" alt="" className="h-8 w-8" />
           <div>
-            <div className="text-base font-semibold leading-none text-white">RoadOS</div>
+            <div className="text-base font-semibold leading-none text-white">ATLAS</div>
             <div className="mt-1 text-[10px] uppercase tracking-widest text-slate-500">Freight · Fleet · Roadside</div>
           </div>
         </Link>
@@ -161,7 +161,7 @@ export function AppShell() {
         </header>
         {org && org.org_status === "PENDING_VERIFICATION" && (
           <div className="border-b border-amber-200 bg-amber-50 px-6 py-2 text-sm text-amber-800">
-            Your organisation is awaiting verification by a RoadOS administrator. You can set up your account; marketplace and operations unlock once approved.
+            Your organisation is awaiting verification by a ATLAS administrator. You can set up your account; marketplace and operations unlock once approved.
           </div>
         )}
         <main className="min-w-0 flex-1 p-4 lg:p-6">

@@ -1,0 +1,39 @@
+# kube-prometheus-stack for the AWS staging cluster (namespace "monitoring", which the RoadOS NetworkPolicies allow
+# to scrape the backend). Install:
+#   helm upgrade --install kps prometheus-community/kube-prometheus-stack -n monitoring --create-namespace \
+#     -f infrastructure/monitoring/kube-prometheus-stack-values.yaml
+#   kubectl -n monitoring create configmap roados-dashboards --from-file=infrastructure/monitoring/grafana/dashboards
+#   kubectl -n monitoring label configmap roados-dashboards grafana_dashboard=1
+# Grafana is not exposed publicly: kubectl -n monitoring port-forward svc/kps-grafana 3000:80
+# Staging sizing: short retention, no persistent volumes (metrics are lost when the pod moves).
+
+prometheus:
+  prometheusSpec:
+    retention: 2d
+    # Pick up the RoadOS chart's ServiceMonitor and PrometheusRule (they do not carry this release's label).
+    serviceMonitorSelectorNilUsesHelmValues: false
+    podMonitorSelectorNilUsesHelmValues: false
+    ruleSelectorNilUsesHelmValues: false
+    resources: { requests: { cpu: 100m, memory: 512Mi }, limits: { memory: 1536Mi } }
+
+alertmanager:
+  alertmanagerSpec:
+    resources: { requests: { cpu: 10m, memory: 32Mi }, limits: { memory: 128Mi } }
+
+grafana:
+  # Read-only anonymous access for viewing the dashboards over a port-forward; editing still needs the admin login
+  # (generated password in the kps-grafana Secret).
+  grafana.ini:
+    auth.anonymous: { enabled: true, org_role: Viewer }
+    users: { default_theme: dark }
+  sidecar:
+    dashboards: { enabled: true, label: grafana_dashboard, searchNamespace: monitoring }
+  resources: { requests: { cpu: 50m, memory: 128Mi }, limits: { memory: 384Mi } }
+
+kubeStateMetrics: { enabled: true }
+nodeExporter: { enabled: true }
+# EKS manages the control plane; these components are not scrapeable from inside the cluster.
+kubeControllerManager: { enabled: false }
+kubeScheduler: { enabled: false }
+kubeEtcd: { enabled: false }
+kubeProxy: { enabled: false }

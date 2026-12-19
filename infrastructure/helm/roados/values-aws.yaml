@@ -12,6 +12,11 @@ smtp: { host: email-smtp.ap-south-1.amazonaws.com, port: "587" }
 serviceAccount:
   annotations: { eks.amazonaws.com/role-arn: CHANGE_ME }
 devDataPlane: { enabled: false }
+# Disks: encrypted gp3 through the EBS CSI driver (IAM role created by terraform/modules/eks).
+storageClass: { create: true, name: roados-gp3 }
+storageClassName: roados-gp3
+# Real road routing in the cluster, same engine and map as docker compose locally.
+osrm: { enabled: true, replicas: 1 }
 # Staging keeps the single in-cluster Redpanda (cheap, not durable). Production: values-production.yaml (Amazon MSK).
 trustedProxyHops: 2              # ALB -> gateway -> API
 simulator: { enabled: true }
@@ -21,8 +26,24 @@ ingress:
   annotations:
     alb.ingress.kubernetes.io/scheme: internet-facing
     alb.ingress.kubernetes.io/target-type: ip
-    alb.ingress.kubernetes.io/listen-ports: '[{"HTTP":80},{"HTTPS":443}]'
-    alb.ingress.kubernetes.io/ssl-redirect: "443"
+    # HTTP only until a domain exists. For HTTPS add, together (an HTTPS listener needs a certificate):
+    #   alb.ingress.kubernetes.io/certificate-arn: <ACM certificate ARN>
+    #   alb.ingress.kubernetes.io/listen-ports: '[{"HTTP":80},{"HTTPS":443}]'
+    #   alb.ingress.kubernetes.io/ssl-redirect: "443"
+    alb.ingress.kubernetes.io/listen-ports: '[{"HTTP":80}]'
     alb.ingress.kubernetes.io/healthcheck-path: /healthz
 prometheusRule: { enabled: true }
 serviceMonitor: { enabled: true }
+
+# Connection budget for staging's db.t4g.micro (max_connections is about 80, a few reserved by RDS).
+# Measured on AWS: with the default pools, autoscaling to 6 API + 6 tracking pods exhausted the database
+# ("remaining connection slots are reserved"). Worst case here: api 4x2x3 + tracking 4x3x2 + worker 2x2 = 52.
+db: { connectionLimit: 60 }
+api:
+  hpa: { enabled: true, min: 2, max: 4, cpu: 70 }
+  db: { poolSize: 2, maxOverflow: 1 }
+tracking:
+  hpa: { enabled: true, min: 2, max: 4, cpu: 65 }   # two small nodes cannot schedule more (measured)
+  db: { poolSize: 1, maxOverflow: 1 }
+worker:
+  db: { poolSize: 1, maxOverflow: 1 }

@@ -1,4 +1,4 @@
-# Amazon MSK (managed Kafka) for the RoadOS event bus and GPS stream.
+# Amazon MSK (managed Kafka) for the ATLAS event bus and GPS stream.
 # Clients connect with TLS + SASL/SCRAM-SHA-512 on port 9096; the SCRAM credentials live in Secrets Manager
 # (MSK requires a secret named AmazonMSK_* encrypted with a customer-managed KMS key).
 variable "name" { type = string }
@@ -39,14 +39,14 @@ locals {
 
 resource "aws_security_group" "msk" {
   name_prefix = "${var.name}-msk-"
-  description = "RoadOS MSK brokers"
+  description = "ATLAS MSK brokers"
   vpc_id      = var.vpc_id
   tags        = var.tags
   lifecycle { create_before_destroy = true }
 }
 
 resource "aws_vpc_security_group_ingress_rule" "clients" {
-  for_each                     = toset(var.allowed_security_group_ids)
+  for_each                     = { for i, id in var.allowed_security_group_ids : tostring(i) => id } # static keys: IDs are unknown until apply
   security_group_id            = aws_security_group.msk.id
   referenced_security_group_id = each.value
   ip_protocol                  = "tcp"

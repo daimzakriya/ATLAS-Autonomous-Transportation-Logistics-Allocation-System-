@@ -17,13 +17,13 @@ test("shipper creates a shipment and publishes it to the marketplace", async ({ 
 });
 
 test("public recipient tracking page hides confidential data", async ({ page, request }) => {
-  const login = await request.post("/api/v1/auth/login", { data: { email: "logistics@blue.roados.demo", password: "RoadOS-Demo-2026!" } });
+  const login = await request.post("/api/v1/auth/login", { data: { email: "logistics@blue.roados.demo", password: "ATLAS-Demo-2026!" } });
   const token = (await login.json()).access_token;
   const list = await request.get("/api/v1/shipments?status=IN_TRANSIT", { headers: { Authorization: `Bearer ${token}` } });
   const items = (await list.json()).items;
   test.skip(items.length === 0, "no in-transit shipment for this shipper");
   const trackingUrl: string = items[0].tracking_url;
   await page.goto(new URL(trackingUrl).pathname);
-  await expect(page.getByText("RoadOS shipment tracking")).toBeVisible();
+  await expect(page.getByText("ATLAS shipment tracking")).toBeVisible();
   await expect(page.locator("body")).not.toContainText("agreed_price");
 });

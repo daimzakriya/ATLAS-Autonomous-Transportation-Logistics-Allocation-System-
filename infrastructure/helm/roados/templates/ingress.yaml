@@ -13,7 +13,8 @@ spec:
   tls: {{- toYaml . | nindent 4 }}
   {{- end }}
   rules:
-    - host: {{ .Values.ingress.host | quote }}
+    # No host (empty): match any Host header, e.g. the load balancer's own DNS name before a domain is set up.
+    - {{- with .Values.ingress.host }} host: {{ . | quote }}{{ end }}
       http:
         paths:
           - { path: /, pathType: Prefix, backend: { service: { name: roados-web, port: { name: http } } } }

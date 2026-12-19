@@ -20,7 +20,7 @@ spec:
       annotations:
         prometheus.io/scrape: "true"
         prometheus.io/port: "9101"
-        checksum/config: {{ toJson .Values | sha256sum | trunc 16 }}
+        checksum/config: {{ toJson .Values | sha256sum | trunc 16 | quote }}
     spec:
       serviceAccountName: roados
       terminationGracePeriodSeconds: 30
@@ -33,6 +33,7 @@ spec:
           imagePullPolicy: {{ .Values.image.backend.pullPolicy }}
           command: ["roados", "tracking-consumer", "--metrics-port", "9101"]
           env: {{- include "roados.env" . | nindent 12 }}
+            {{- include "roados.dbPool" .Values.tracking.consumer.db | nindent 12 }}
           ports: [{ name: metrics, containerPort: 9101 }]
           resources: {{- toYaml $c.resources | nindent 12 }}
           livenessProbe: { httpGet: { path: /, port: metrics }, periodSeconds: 20, timeoutSeconds: 3, failureThreshold: 4 }

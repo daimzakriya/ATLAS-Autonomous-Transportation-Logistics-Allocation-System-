@@ -1,5 +1,5 @@
 locals {
-  tags = { Project = "RoadOS", Environment = "staging", ManagedBy = "terraform" }
+  tags = { Project = "ATLAS", Environment = "staging", ManagedBy = "terraform" }
   azs  = ["${var.region}a", "${var.region}b"]
 }
 
@@ -17,7 +17,7 @@ module "network" {
 module "eks" {
   source              = "../../modules/eks"
   name                = var.name
-  kubernetes_version  = "1.31"
+  kubernetes_version  = "1.36"
   subnet_ids          = concat(module.network.public_subnet_ids, module.network.private_subnet_ids)
   node_subnet_ids     = var.enable_nat ? module.network.private_subnet_ids : module.network.public_subnet_ids
   node_instance_types = var.node_instance_types
@@ -26,6 +26,7 @@ module "eks" {
   node_min            = 0
   node_max            = 4
   public_access_cidrs = var.eks_public_access_cidrs
+  admin_role_arns     = var.cluster_admin_role_arns
   tags                = local.tags
 }
 
@@ -38,7 +39,7 @@ module "rds" {
   instance_class             = var.db_instance_class
   allocated_storage          = 20
   multi_az                   = false
-  backup_retention_days      = 3
+  backup_retention_days      = var.db_backup_retention_days
   deletion_protection        = false
   tags                       = local.tags
 }

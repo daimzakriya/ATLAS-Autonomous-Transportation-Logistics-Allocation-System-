@@ -1,4 +1,4 @@
-"""RoadOS load test: concurrent dispatcher screens + GPS telematics ingestion through the public gateway.
+"""ATLAS load test: concurrent dispatcher screens + GPS telematics ingestion through the public gateway.
 
     python -m load_test --base http://localhost:8080 --users 40 --trucks 400 --duration 120
 

@@ -1,6 +1,6 @@
 {
-  "name": "RoadOS Driver",
-  "short_name": "RoadOS",
+  "name": "ATLAS Driver",
+  "short_name": "ATLAS",
   "start_url": "/driver",
   "scope": "/",
   "display": "standalone",

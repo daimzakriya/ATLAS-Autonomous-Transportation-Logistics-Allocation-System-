@@ -1,4 +1,4 @@
-# RoadOS pre-launch technical review
+# ATLAS pre-launch technical review
 
 **Date:** 2026-12-17 · **Baseline:** commit `15c426a` · **Scope:** backend (`services/core`), web and driver app
 (`apps/web`), gateway, Kafka pipeline, Helm/Kubernetes, Terraform/AWS, CI/CD, operations
@@ -53,7 +53,7 @@ Profiling showed why: each GPS request spent 8.7 of 19 ms authenticating the API
 
 Two measurement lessons are written into `docs/testing/TESTING.md`: Docker Desktop's port forwarder on Windows adds
 seconds of latency (run load tests inside the Docker network), and one Python generator saturates near 100 req/s
-(a first single-generator run blamed RoadOS for the generator's own queueing).
+(a first single-generator run blamed ATLAS for the generator's own queueing).
 
 ## Findings and status
 

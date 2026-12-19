@@ -61,7 +61,7 @@ def _org_created(db, e, p):  # type: ignore[no-untyped-def]
 
 @on("OrganizationApproved")
 def _org_approved(db, e, p):  # type: ignore[no-untyped-def]
-    _send(db, e, p["org_id"], OWNERS, "Your organisation is verified", "You can now use the RoadOS marketplace and operations.")
+    _send(db, e, p["org_id"], OWNERS, "Your organisation is verified", "You can now use the ATLAS marketplace and operations.")
 
 
 @on("OrganizationSuspended")

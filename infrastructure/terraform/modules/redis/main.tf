@@ -17,13 +17,13 @@ resource "aws_elasticache_subnet_group" "this" {
 
 resource "aws_security_group" "redis" {
   name        = "${var.name}-redis"
-  description = "RoadOS Redis - from EKS only"
+  description = "ATLAS Redis - from EKS only"
   vpc_id      = var.vpc_id
   tags        = var.tags
 }
 
 resource "aws_vpc_security_group_ingress_rule" "from_eks" {
-  for_each                     = toset(var.allowed_security_group_ids)
+  for_each                     = { for i, id in var.allowed_security_group_ids : tostring(i) => id } # static keys: IDs are unknown until apply
   security_group_id            = aws_security_group.redis.id
   referenced_security_group_id = each.value
   from_port                    = 6379
@@ -33,7 +33,7 @@ resource "aws_vpc_security_group_ingress_rule" "from_eks" {
 
 resource "aws_elasticache_replication_group" "this" {
   replication_group_id       = var.name
-  description                = "RoadOS cache (latest vehicle positions, rate limits, route cache)"
+  description                = "ATLAS cache (latest vehicle positions, rate limits, route cache)"
   engine                     = "redis"
   engine_version             = "7.1"
   node_type                  = var.node_type

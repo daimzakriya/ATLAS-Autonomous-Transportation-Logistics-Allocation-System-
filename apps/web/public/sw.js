@@ -1,4 +1,4 @@
-// RoadOS service worker: caches the app shell so the driver app opens without connectivity.
+// ATLAS service worker: caches the app shell so the driver app opens without connectivity.
 // API calls are never cached here; offline actions are queued by the app (IndexedDB) and replayed with client IDs.
 const CACHE = "roados-shell-v1";
 self.addEventListener("install", (e) => {

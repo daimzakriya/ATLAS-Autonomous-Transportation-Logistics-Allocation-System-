@@ -248,7 +248,7 @@ export function TripDetail() {
       </Modal>
       <Modal open={modal === "sim"} onClose={() => setModal(null)} title="Start GPS simulation">
         <div className="space-y-3">
-          <p className="text-sm text-slate-600">The external RoadOS GPS simulator will drive this truck along the planned route and post <b>SIMULATED</b> positions through the normal ingestion API.</p>
+          <p className="text-sm text-slate-600">The external ATLAS GPS simulator will drive this truck along the planned route and post <b>SIMULATED</b> positions through the normal ingestion API.</p>
           <Field label="Profile"><select className="input" value={profile.profile} onChange={(e) => setProfile({ ...profile, profile: e.target.value })}>
             {["NORMAL_HIGHWAY", "URBAN_CONGESTION", "TRAFFIC_DELAYS", "UNEXPECTED_STOPS", "ROUTE_DEVIATION", "BREAKDOWN", "DELIVERY_ARRIVAL"].map((p) => <option key={p} value={p}>{label(p)}</option>)}</select></Field>
           <Field label="Time acceleration" hint="Simulated seconds per real second"><input className="input" type="number" value={profile.time_scale} onChange={(e) => setProfile({ ...profile, time_scale: Number(e.target.value) })} /></Field>

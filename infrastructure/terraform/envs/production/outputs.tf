@@ -6,3 +6,5 @@ output "github_deploy_role_arn" { value = module.iam.deploy_role_arn }
 output "app_secret_name" { value = module.secrets.secret_name }
 output "kubeconfig_command" { value = "aws eks update-kubeconfig --region ${var.region} --name ${module.eks.cluster_name}" }
 output "kafka_bootstrap" { value = module.msk.bootstrap_brokers }
+output "lb_controller_role_arn" { value = module.eks.lb_controller_role_arn }
+output "vpc_id" { value = module.eks.vpc_id_hint }

@@ -1,4 +1,4 @@
-# RoadOS developer commands. Windows: run from Git Bash. Python venv: .venv (python -m venv .venv).
+# ATLAS developer commands. Windows: run from Git Bash. Python venv: .venv (python -m venv .venv).
 PY ?= .venv/Scripts/python
 ifeq ($(OS),)
 PY = .venv/bin/python

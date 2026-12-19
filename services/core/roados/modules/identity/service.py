@@ -185,8 +185,8 @@ def send_verification_email(db: Session, user: User) -> None:
     raw = _new_user_token(db, user, "EMAIL_VERIFY", timedelta(hours=24))
     link = f"{get_settings().public_web_url}/verify-email?token={raw}"
     notifications.send_transactional_email(
-        db, user, subject="Verify your RoadOS e-mail address",
-        body=f"Hello {user.full_name},\n\nConfirm your e-mail address for RoadOS:\n{link}\n\nThis link expires in 24 hours.",
+        db, user, subject="Verify your ATLAS e-mail address",
+        body=f"Hello {user.full_name},\n\nConfirm your e-mail address for ATLAS:\n{link}\n\nThis link expires in 24 hours.",
         kind="auth.email_verification")
 
 
@@ -206,7 +206,7 @@ def request_password_reset(db: Session, email: str) -> None:
     raw = _new_user_token(db, user, "PASSWORD_RESET", timedelta(minutes=30))
     link = f"{get_settings().public_web_url}/reset-password?token={raw}"
     notifications.send_transactional_email(
-        db, user, subject="Reset your RoadOS password",
+        db, user, subject="Reset your ATLAS password",
         body=f"Hello {user.full_name},\n\nReset your password here (valid 30 minutes):\n{link}\n\n"
              "If you did not request this, you can ignore this e-mail.",
         kind="auth.password_reset")

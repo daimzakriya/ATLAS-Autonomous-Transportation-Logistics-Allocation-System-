@@ -14,7 +14,9 @@ kafka:
 # Proxies that append to X-Forwarded-For in front of the API: 1 = this chart's gateway; 2 = cloud LB + gateway.
 trustedProxyHops: 1
 otlpEndpoint: ""               # e.g. http://jaeger-collector.observability:4318
-osrmUrl: ""
+osrmUrl: ""                    # external OSRM; leave empty to use osrm.enabled below
+# StorageClass for every PersistentVolumeClaim in this chart; empty = the cluster default.
+storageClassName: ""
 
 # Secrets: either let the chart create one from these values (local only) or reference an existing Secret
 # (on AWS it is synced from Secrets Manager by External Secrets / CSI driver).
@@ -37,21 +39,32 @@ serviceAccount:
   create: true
   annotations: {}              # AWS: eks.amazonaws.com/role-arn for IRSA (S3 + Secrets Manager)
 
+# Database connection budget. Every backend process keeps its own pool, so the worst case is
+#   sum over components of (max pods x processes per pod x (poolSize + maxOverflow)).
+# Helm refuses to render if that could exceed db.connectionLimit (the server's max_connections minus headroom for
+# migrations, admin sessions and RDS's own reserved slots). 0 disables the check.
+db:
+  connectionLimit: 0
+
 api:
   replicas: 2
+  workers: 2                       # HTTP processes per pod
+  db: { poolSize: 5, maxOverflow: 5 }
   resources: { requests: { cpu: 100m, memory: 256Mi }, limits: { cpu: "1", memory: 512Mi } }
   hpa: { enabled: true, min: 2, max: 6, cpu: 70 }
   pdb: { enabled: true, minAvailable: 1 }
 tracking:
   replicas: 2
   workers: 2                       # HTTP processes per pod (GPS ingestion is CPU-bound Python)
+  db: { poolSize: 3, maxOverflow: 2 }   # per process; the in-pod GPS consumer (supervisor) counts as one more
   separateConsumer: false          # true: GPS stream consumer runs as its own deployment (scale independently)
-  consumer: { replicas: 2, resources: { requests: { cpu: 100m, memory: 256Mi }, limits: { cpu: "1", memory: 512Mi } } }
+  consumer: { replicas: 2, db: { poolSize: 3, maxOverflow: 2 }, resources: { requests: { cpu: 100m, memory: 256Mi }, limits: { cpu: "1", memory: 512Mi } } }
   resources: { requests: { cpu: 200m, memory: 384Mi }, limits: { cpu: "2", memory: 768Mi } }
   hpa: { enabled: true, min: 2, max: 8, cpu: 65 }
   pdb: { enabled: true, minAvailable: 1 }
 worker:
   replicas: 2                      # leader election: singleton jobs run on one replica, failover in seconds
+  db: { poolSize: 3, maxOverflow: 2 }
   resources: { requests: { cpu: 100m, memory: 256Mi }, limits: { cpu: 500m, memory: 512Mi } }
 web:
   replicas: 2
@@ -67,6 +80,30 @@ ingress:
   host: roados.localhost
   annotations: {}
   tls: []
+
+# Real road routing (OSRM) on the OpenStreetMap extract for Pakistan. Off for kind (large download); on for AWS.
+osrm:
+  enabled: false
+  replicas: 1
+  image: ghcr.io/project-osrm/osrm-backend:v5.27.1
+  downloadImage: curlimages/curl:8.10.1
+  mapUrl: https://download.geofabrik.de/asia/pakistan-latest.osm.pbf
+  mapVersion: "2026-12"            # bump to rebuild the graph from a fresh map
+  prepareThreads: 2
+  threads: 4                       # request threads in osrm-routed
+  storage: 10Gi                    # prepared graph is ~2.5 GB; room for the download and one rebuild
+  # Graph build (first start only). Measured on the Pakistan extract, 2 threads, non-root: peak 4.05 GB (cgroup,
+  # incl. page cache), killed at a 3 GiB cap. Needs an 8 GiB node (t3.large / m6i.large); runs once per replica disk.
+  # CPU request kept low: a pod reserves its largest init-container request for its whole life (measured: the
+  # graph build pinned a full vCPU, leaving autoscaled pods unschedulable). Memory stays: the build needs it.
+  prepareResources: { requests: { cpu: 250m, memory: 3584Mi }, limits: { cpu: "2", memory: 6Gi } }
+  # osrm-routed loads the whole graph (~2.4 GB on disk) into memory: OOM-killed at 1 GiB on EKS.
+  resources: { requests: { cpu: 100m, memory: 2Gi }, limits: { cpu: "1", memory: 3Gi } }
+
+# AWS: a gp3 StorageClass (encrypted, EBS CSI driver). Recent EKS clusters have no default class.
+storageClass:
+  create: false
+  name: roados-gp3
 
 networkPolicy: { enabled: true }
 prometheusRule: { enabled: false }     # requires the Prometheus Operator CRDs

@@ -78,7 +78,7 @@ def _base_app(service: str, title: str, description: str) -> FastAPI:
 
 def create_app() -> FastAPI:
     app = _base_app(
-        "roados-api", "RoadOS API",
+        "roados-api", "ATLAS API",
         "Intelligent Freight, Fleet & Roadside Operations Platform. All endpoints are versioned under /api/v1. "
         "Authenticate with `Authorization: Bearer <access token>` and select the active organisation with "
         "`X-Org-Id`. Mutating endpoints that create bookings or payments accept an `Idempotency-Key` header.",
@@ -90,7 +90,7 @@ def create_app() -> FastAPI:
 
 
 def create_tracking_app() -> FastAPI:
-    app = _base_app("roados-tracking", "RoadOS Tracking Service",
+    app = _base_app("roados-tracking", "ATLAS Tracking Service",
                     "GPS ingestion and live tracking (separately deployed, separately scaled).")
     from roados.modules.tracking.router import router as tracking_router
 
