@@ -47,6 +47,7 @@ roados = ["**/*.json", "**/*.geojson"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["."]   # tests import shared helpers as tests.*
 addopts = "-q --strict-markers"
 markers = [
   "kafka: requires a running Kafka/Redpanda broker",
