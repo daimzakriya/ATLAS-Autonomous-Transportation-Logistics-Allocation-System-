@@ -1,4 +1,4 @@
-# RoadOS — Implementation Roadmap & Backlog
+# ATLAS — Implementation Roadmap & Backlog
 
 Each phase ends with a demonstrable acceptance test. "Done" follows the Definition of Done in the product brief:
 documented, persisted, API + UI working, authorization enforced, validated, errors handled, tests passing,

@@ -16,7 +16,7 @@
 | Audit | Every mutation writes `audit_logs` (actor, org, action, entity, changes, IP, user agent, correlation id); visible to org admins (own tenant) and platform admins | `/api/v1/audit-logs` |
 | Secrets | No secrets in the repo (`.env.example` only, `.demo-keys.json` git-ignored); production refuses the default JWT secret; on AWS secrets live in Secrets Manager and pods use IRSA | `config.py`, Terraform `modules/secrets`, `modules/iam` |
 | Transport | TLS at the ALB (ACM); RDS `rds.force_ssl=1`; ElastiCache in-transit encryption; S3 bucket policy denies non-TLS | Terraform modules |
-| Containers & K8s | Non-root (uid 10001), read-only root FS, all capabilities dropped, seccomp RuntimeDefault, NetworkPolicies (default-deny ingress; backends only from RoadOS pods/monitoring) | Helm templates |
+| Containers & K8s | Non-root (uid 10001), read-only root FS, all capabilities dropped, seccomp RuntimeDefault, NetworkPolicies (default-deny ingress; backends only from ATLAS pods/monitoring) | Helm templates |
 | Supply chain | CI: ruff (incl. bandit rules), Trivy image scan (fixable CRITICAL fails), pip-audit, npm audit, gitleaks | `.github/workflows/ci.yml` |
 | CI/CD credentials | GitHub OIDC → IAM role scoped to the repo/branch; no AWS keys in GitHub | Terraform `modules/iam` |
 

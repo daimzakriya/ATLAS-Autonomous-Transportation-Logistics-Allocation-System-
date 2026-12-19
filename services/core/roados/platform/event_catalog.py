@@ -1,4 +1,4 @@
-"""Event catalogue: every domain event RoadOS publishes, with its payload contract.
+"""Event catalogue: every domain event ATLAS publishes, with its payload contract.
 
 This module is the source of truth. `scripts/gen_docs.py` renders it to docs/architecture/EVENTS.md and to JSON
 Schemas in packages/shared-contracts/events/. Payloads are validated on emit, so a producer cannot publish an event

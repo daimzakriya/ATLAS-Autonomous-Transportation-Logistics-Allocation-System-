@@ -20,6 +20,9 @@ def main() -> None:
         if name == "tracking":
             sp.add_argument("--no-consumer", action="store_true",
                             help="HTTP ingestion only; run `roados tracking-consumer` as its own deployment")
+            sp.add_argument("--metrics-port", type=int, default=0,
+                            help="serve the in-process GPS consumer's metrics on this port (needed with --workers > 1:"
+                                 " the consumer runs in the supervisor, /metrics in the HTTP workers)")
     tc = sub.add_parser("tracking-consumer", help="GPS stream consumer only (persist + detect), scaled separately")
     tc.add_argument("--metrics-port", type=int, default=9101)
     w = sub.add_parser("worker")
@@ -43,6 +46,10 @@ def main() -> None:
             # With --workers > 1 this runs in uvicorn's supervisor process, separate from the HTTP worker processes.
             start_background(stop, consumers=[] if args.cmd == "tracking" else None, jobs=args.with_worker,
                              raw_points=raw_points)
+            if raw_points and getattr(args, "metrics_port", 0):
+                from prometheus_client import start_http_server
+
+                start_http_server(args.metrics_port)
         target = "roados.app:create_app" if args.cmd == "api" else "roados.app:create_tracking_app"
         # proxy_headers off: the client address is derived from X-Forwarded-For with a trusted hop count
         # (platform.observability.client_ip); trusting every proxy here would make it spoofable again.
@@ -60,7 +67,12 @@ def main() -> None:
         from alembic import command
         from alembic.config import Config
 
-        here = os.path.dirname(os.path.dirname(__file__))
+        # alembic.ini + alembic/ live in services/core (the image's working directory), not inside the installed
+        # package: look in the working directory first, then next to the source tree (editable installs).
+        candidates = (os.getcwd(), os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        here = next((p for p in candidates if os.path.exists(os.path.join(p, "alembic.ini"))), None)
+        if here is None:
+            raise SystemExit(f"alembic.ini not found in {' or '.join(candidates)}")
         cfg = Config(os.path.join(here, "alembic.ini"))
         cfg.set_main_option("script_location", os.path.join(here, "alembic"))
         command.upgrade(cfg, "head")

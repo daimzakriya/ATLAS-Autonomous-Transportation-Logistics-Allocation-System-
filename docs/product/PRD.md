@@ -1,6 +1,6 @@
-# Product requirements — RoadOS
+# Product requirements — ATLAS
 
-**Product:** RoadOS — Intelligent Freight, Fleet & Roadside Operations Platform. **Market:** Pakistan first
+**Product:** ATLAS — Intelligent Freight, Fleet & Roadside Operations Platform. **Market:** Pakistan first
 (PKR, Pakistani corridors and licence classes), architecture ready for other markets (currency field, configurable
 thresholds, pluggable routing).
 
@@ -12,7 +12,7 @@ documents and maintenance; breakdowns on long corridors (M-9/N-5/M-5) are handle
 
 ## Users and jobs
 
-| User | Primary jobs in RoadOS |
+| User | Primary jobs in ATLAS |
 |---|---|
 | Business customer (shipper) | Request transport, compare quotations, book, track, confirm delivery, pay invoices, raise disputes, rate carriers |
 | Trucking company owner | Run the company: fleet, drivers, service areas, quotations, customers and contracts, revenue/expenses |

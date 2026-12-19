@@ -139,7 +139,7 @@ export function Customers() {
         <Card padded={false}><Table head={["Customer", "City", "Credit limit", "Terms", "Status", "Source"]}>
           {(list.data ?? []).map((c: any) => <tr key={c.id} className={`cursor-pointer hover:bg-slate-50 ${sel === c.id ? "bg-brand-50" : ""}`} onClick={() => setSel(c.id)}>
             <td className="td"><div className="font-medium">{c.name}</div><div className="text-xs text-slate-400">{c.code}</div></td><td className="td">{c.city ?? "—"}</td><td className="td">{money(c.credit_limit)}</td>
-            <td className="td">{c.payment_terms_days} days</td><td className="td"><Status value={c.status} /></td><td className="td">{c.linked_org_id ? <Badge tone="blue">RoadOS member</Badge> : <Badge>offline</Badge>}</td></tr>)}
+            <td className="td">{c.payment_terms_days} days</td><td className="td"><Status value={c.status} /></td><td className="td">{c.linked_org_id ? <Badge tone="blue">ATLAS member</Badge> : <Badge>offline</Badge>}</td></tr>)}
         </Table></Card>
         <Card title="Account">
           {!sel ? <Empty title="Select a customer" /> : d.data && (
@@ -173,7 +173,7 @@ export function Disputes() {
   const q = useQuery({ queryKey: ["disputes"], queryFn: () => get("/disputes") });
   return (
     <div>
-      <PageHeader title="Disputes" subtitle="Disputes are reviewed by RoadOS administrators; related invoices are on hold meanwhile." />
+      <PageHeader title="Disputes" subtitle="Disputes are reviewed by ATLAS administrators; related invoices are on hold meanwhile." />
       <Card padded={false}><Table head={["Opened", "Shipment", "Category", "Description", "Status", "Resolution"]} empty={<Empty title="No disputes" />}>
         {(q.data ?? []).map((d: any) => <tr key={d.id}><td className="td">{dt(d.created_at)}</td><td className="td"><Link className="text-brand-700" to={`/shipments/${d.shipment_id}`}>open</Link></td><td className="td">{label(d.category)}</td>
           <td className="td max-w-md whitespace-normal">{d.description}</td><td className="td"><Status value={d.status} /></td><td className="td whitespace-normal">{d.resolution ?? "—"}</td></tr>)}

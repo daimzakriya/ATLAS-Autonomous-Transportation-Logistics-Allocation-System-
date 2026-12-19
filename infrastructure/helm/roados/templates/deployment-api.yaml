@@ -2,6 +2,7 @@
 apiVersion: apps/v1
 kind: Deployment
 metadata:
+  annotations: { roados.io/db-connection-budget: {{ include "roados.dbBudget" . | quote }} }
   name: roados-api
   labels: {{- include "roados.labels" . | nindent 4 }}
     app.kubernetes.io/name: roados-api
@@ -16,7 +17,7 @@ spec:
       annotations:
         prometheus.io/scrape: "true"
         prometheus.io/port: "8000"
-        checksum/config: {{ toJson .Values | sha256sum | trunc 16 }}
+        checksum/config: {{ toJson .Values | sha256sum | trunc 16 | quote }}
     spec:
       serviceAccountName: roados
       terminationGracePeriodSeconds: 30
@@ -27,8 +28,9 @@ spec:
         - name: api
           image: {{ include "roados.backendImage" . }}
           imagePullPolicy: {{ .Values.image.backend.pullPolicy }}
-          command: ["roados", "api", "--port", "8000", "--workers", "2"]
+          command: ["roados", "api", "--port", "8000", "--workers", {{ .Values.api.workers | quote }}]
           env: {{- include "roados.env" . | nindent 12 }}
+            {{- include "roados.dbPool" .Values.api.db | nindent 12 }}
           ports: [{ name: http, containerPort: 8000 }]
           resources: {{- toYaml $c.resources | nindent 12 }}
           startupProbe: { httpGet: { path: /health/live, port: http }, periodSeconds: 5, failureThreshold: 24 }

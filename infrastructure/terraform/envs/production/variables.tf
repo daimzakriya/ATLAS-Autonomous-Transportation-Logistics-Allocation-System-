@@ -44,3 +44,8 @@ variable "kafka_instance_type" {
   default     = "kafka.m5.large"
   description = "MSK broker size (3 brokers, one per AZ)."
 }
+variable "cluster_admin_role_arns" {
+  type        = list(string)
+  default     = []
+  description = "IAM role ARNs (with path) that get Kubernetes cluster-admin, e.g. the role you run Terraform with."
+}

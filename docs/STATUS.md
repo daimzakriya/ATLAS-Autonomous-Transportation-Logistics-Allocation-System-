@@ -1,4 +1,4 @@
-# RoadOS — implementation status
+# ATLAS — implementation status
 
 _Last updated 2026-12-17. Evidence for every "verified" claim is a test or a command listed below._
 
@@ -21,7 +21,7 @@ environment.
 | Fleet & drivers | Vehicles, compliance expiry, inspections (failing inspection blocks departure), status history, utilisation/downtime, drivers with licence classes and availability windows | test_dispatch, test_maintenance |
 | Dispatch | Explainable rule-based matching, assignment saga with compensation, DB exclusion constraints, driver accept/reject, trip lifecycle, reassignment with confirmation, exceptions | test_dispatch (5 tests incl. concurrency and injected failure) |
 | Tracking | Batch ingestion with validation, Redis CAS (late points), monthly partitions, progress, deviation (distance+duration, accuracy filter), stationary, geofences, signal loss, simulation runs | test_tracking (4), scenario 5, live simulator |
-| Routing | Corridor graph (42 towns, 46 edges) with alternatives, OSRM adapter, Redis cache, honest labels | unit checks, UI |
+| Routing | OSRM on the real Pakistan road network (docker compose and both AWS profiles), corridor graph (42 towns, 46 edges) as fallback, alternatives, Redis cache, honest labels | unit checks, UI |
 | Roadside | Driver/dispatcher reporting (offline-safe), configurable priority rules, escalation, provider directory + verification, PostGIS matching with cost/ETA, approval limit, job lifecycle, repair orders, evidence, resolution (repaired / towed / replacement) | test_roadside (2), scenario 2 |
 | Maintenance & fuel | Schedules, rule-based alerts (service due/overdue, documents, licences, fuel anomaly, repeated breakdowns), work orders with parts/labour, odometer, fuel efficiency | test_maintenance (3), scenario 4 |
 | Billing | Event-driven invoices with tax and approved extras, recorded and **simulated** payments, idempotent payments, refunds, settlements, balanced double-entry ledger, reports, dispute holds | test_billing (2) |

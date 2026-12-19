@@ -29,3 +29,7 @@ Thumbs.db
 
 # local database backups (scripts/db-backup.sh)
 backups/
+# Account-specific Terraform settings (region, IPs); see terraform.tfvars.example
+infrastructure/terraform/envs/*/terraform.tfvars
+# Demo video renders (large binaries)
+demo-out/

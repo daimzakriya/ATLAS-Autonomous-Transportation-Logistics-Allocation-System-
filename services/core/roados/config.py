@@ -54,7 +54,7 @@ class Settings(BaseSettings):
 
     smtp_host: str = "localhost"
     smtp_port: int = 51025
-    smtp_from: str = "RoadOS <no-reply@roados.local>"
+    smtp_from: str = "ATLAS <no-reply@roados.local>"
     smtp_timeout_seconds: float = 5.0
 
     osrm_url: str | None = None

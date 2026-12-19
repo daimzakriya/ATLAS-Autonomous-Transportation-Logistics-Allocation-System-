@@ -16,7 +16,7 @@ describe("ErrorBoundary", () => {
 
   it("explains a stale deployment when a code chunk fails to load", () => {
     render(<ErrorBoundary><Boom message="Failed to fetch dynamically imported module: /assets/Fleet-x.js" /></ErrorBoundary>);
-    expect(screen.getByRole("alert")).toHaveTextContent("RoadOS was updated");
+    expect(screen.getByRole("alert")).toHaveTextContent("ATLAS was updated");
   });
 
   it("renders children when nothing throws", () => {

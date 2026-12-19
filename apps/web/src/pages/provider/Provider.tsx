@@ -95,7 +95,7 @@ export function ProviderProfile() {
   return (
     <div className="max-w-4xl">
       <PageHeader title="Profile & availability" actions={p && <>
-        {p.verified ? <Badge tone="green">Verified by RoadOS</Badge> : <Badge tone="amber">Awaiting verification</Badge>}
+        {p.verified ? <Badge tone="green">Verified by ATLAS</Badge> : <Badge tone="amber">Awaiting verification</Badge>}
         <Button variant={p.is_available ? "secondary" : "primary"} onClick={() => avail.mutate(!p.is_available)}>{p.is_available ? "Go unavailable" : "Go available"}</Button></>} />
       <div className="grid gap-4 lg:grid-cols-2">
         <Card title="Business">

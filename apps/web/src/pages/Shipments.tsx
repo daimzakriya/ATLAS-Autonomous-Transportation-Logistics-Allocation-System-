@@ -201,7 +201,7 @@ function ActionModals({ modal, setModal, x, act }: any) {
         <div className="space-y-3">
           <Field label="Category"><select className="input" value={cat} onChange={(e) => setCat(e.target.value)}>{["DAMAGE", "SHORTAGE", "LATE_DELIVERY", "BILLING", "OTHER"].map((c) => <option key={c}>{c}</option>)}</select></Field>
           <Field label="Describe the problem"><textarea className="input" rows={4} value={text} onChange={(e) => setText(e.target.value)} /></Field>
-          <p className="text-xs text-slate-500">Open invoices for this shipment are put on hold until a RoadOS administrator resolves the dispute.</p>
+          <p className="text-xs text-slate-500">Open invoices for this shipment are put on hold until a ATLAS administrator resolves the dispute.</p>
           <ErrorBox error={act.error} />
           <div className="flex justify-end"><Button loading={act.isPending} onClick={() => act.mutate({ path: `/shipments/${x.id}/disputes`, body: { category: cat, description: text } })}>Submit dispute</Button></div>
         </div>

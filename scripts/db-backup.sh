@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Logical backup of the RoadOS database from the local docker compose stack.
+# Logical backup of the ATLAS database from the local docker compose stack.
 #   scripts/db-backup.sh [output-dir]        -> <dir>/roados-<UTC timestamp>.dump (pg_dump custom format)
 # On AWS, RDS automated backups + point-in-time restore are the primary mechanism (docs/operations/BACKUP_RESTORE.md);
 # this script is for local stacks and for ad-hoc exports before risky operations.

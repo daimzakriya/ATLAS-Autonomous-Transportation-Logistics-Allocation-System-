@@ -229,7 +229,7 @@ def invite(db: Session, p: Principal, req: InvitationCreate) -> tuple[Organizati
     db.flush()
     org = get_org(db, org_id)
     notifications.send_email_to_address(
-        db, req.email, subject=f"You're invited to join {org.name} on RoadOS",
+        db, req.email, subject=f"You're invited to join {org.name} on ATLAS",
         body=f"{p.full_name} invited you to join {org.name} as {', '.join(inv.roles)}.\n\n"
              f"Accept: {get_settings().public_web_url}/accept-invite?token={raw}\n\nThe invitation expires in 7 days.",
         kind="org.invitation")

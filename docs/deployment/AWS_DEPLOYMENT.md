@@ -1,8 +1,15 @@
 # AWS deployment
 
-> Status: the Terraform and Helm code is validated (`terraform validate`, `helm lint`, kubeconform on the rendered
-> manifests) and the Helm chart's behaviour was exercised locally, but **no AWS environment has been provisioned from
-> this repository yet**. Follow these steps when you need the cloud demo, and destroy it afterwards (see `COST.md`).
+> Status: deployed and verified on 2026-12-19 (staging profile, ap-southeast-2): Terraform created all 60+ resources,
+> the chart installed with migrations, seed data and the GPS simulator, OSRM served real road routes, and the app
+> answered through the ALB. That run found and fixed several issues (migration job, `roados migrate` paths, ingress
+> without TLS, annotation quoting, OSRM memory, GPS consumer metrics, EBS CSI permissions, RDS parameter drift).
+>
+> **Restricted ("free plan" / organization-managed) AWS accounts** may only allow some regions, block Spot and MSK,
+> launch only Free Tier instance types (use `m7i-flex.large`), cap RDS backup retention at 1 day and lack the
+> ElastiCache/RDS service-linked roles (`aws iam create-service-linked-role --aws-service-name elasticache.amazonaws.com`,
+> same for `rds.amazonaws.com`). Put such settings in a local `terraform.tfvars` (git-ignored), e.g. `region`,
+> `node_capacity_type = "ON_DEMAND"`, `node_instance_types`, `db_backup_retention_days`, `cluster_admin_role_arns`.
 
 ## 1. One-off prerequisites
 
@@ -62,7 +69,8 @@ helm upgrade --install roados infrastructure/helm/roados -n roados -f infrastruc
 | Kafka | One in-cluster Redpanda pod (dev mode: no replication; cheap, not durable). `enable_msk = true` switches to MSK | Amazon MSK, 3 brokers in 3 AZs, TLS + SASL/SCRAM, replication 3, `min.insync.replicas` 2 |
 | PostgreSQL | RDS single-AZ, 3-day backups | RDS Multi-AZ, 14-day point-in-time restore, Performance Insights, deletion protection |
 | Redis | One node | Primary + replica, automatic failover |
-| Nodes | 2 × t3.medium Spot, public subnets | 3–12 × m6i.large on-demand, private subnets behind NAT |
+| Nodes | 2 × t3.large Spot, public subnets | 3–12 × m6i.large on-demand, private subnets behind NAT |
+| Routing | OSRM in the cluster, 1 replica | OSRM, 2 replicas on different nodes |
 | App | 2 API, 2 tracking, 2 workers | 3+ API, 3+ tracking (HTTP) + 3 GPS consumers, 2 workers (leader-elected), simulator off |
 
 Production deploy:
@@ -76,6 +84,28 @@ helm upgrade --install roados infrastructure/helm/roados -n roados --atomic --ti
 The app secret (synced from Secrets Manager) then also carries `KAFKA_BOOTSTRAP_SERVERS`, `KAFKA_SASL_USERNAME` and
 `KAFKA_SASL_PASSWORD`, written by Terraform from the MSK module. The services refuse to start in staging/production
 with development secrets. Backups and restores: `docs/operations/BACKUP_RESTORE.md`.
+
+### Road routing (OSRM) and disks
+
+Both AWS profiles run OSRM in the cluster (`templates/osrm.yaml`) on the same OpenStreetMap extract for Pakistan as
+docker compose locally, so routes and ETAs carry `ROAD_NETWORK` instead of `APPROXIMATE_CORRIDOR`.
+
+- First start per replica: download (~160 MB from Geofabrik) and graph build (a few minutes, needs more than 3 GiB of memory, hence 8 GiB nodes); the graph (~2.5 GB)
+  stays on the replica's own gp3 disk, so restarts are fast. Until a replica is ready the backend falls back to the
+  corridor graph and labels routes `APPROXIMATE_CORRIDOR`. Nothing fails.
+- Fresh map: bump `osrm.mapVersion`. The build runs in the new folder, then the old graph is deleted.
+- Disks come from the `roados-gp3` StorageClass (encrypted gp3), created by the chart. The EBS CSI add-on gets
+  its own IAM role from `terraform/modules/eks`; without it every PersistentVolumeClaim would stay Pending.
+- Using an OSRM server outside the cluster instead: `--set osrm.enabled=false --set osrmUrl=http://host:5000`.
+
+Check it after a deploy:
+
+```bash
+kubectl -n roados rollout status statefulset/roados-osrm --timeout 20m
+kubectl -n roados logs statefulset/roados-osrm -c prepare | tail -3
+kubectl -n roados exec deploy/roados-api -- python -c \
+  "import urllib.request;print(urllib.request.urlopen('http://roados-osrm:5000/route/v1/driving/74.35,31.52;73.05,33.68').read()[:80])"
+```
 
 ## 5. Rollback
 

@@ -19,7 +19,7 @@ Commands: `terraform fmt -recursive`, `terraform init -backend=false && terrafor
 `multi_az=true`, `deletion_protection=true`, longer backups, restricted `eks_public_access_cidrs`.
 
 Key variables (staging defaults): `enable_nat=false` (nodes in public subnets — demo only), `node_capacity_type=SPOT`,
-`node_instance_types=["t3.medium"]`, `node_desired=2`, `db_instance_class=db.t4g.micro`,
+`node_instance_types=["t3.large","t3a.large"]`, `node_desired=2`, `db_instance_class=db.t4g.micro`,
 `redis_node_type=cache.t4g.micro`.
 
 Kafka: no MSK. A single Redpanda broker runs inside the cluster (Helm `redpanda.enabled`), which is adequate for a

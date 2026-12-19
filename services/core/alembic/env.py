@@ -23,7 +23,7 @@ _MANUAL_TABLE_PREFIXES = ("vehicle_locations_p", "spatial_ref_sys")
 def include_object(obj, name, type_, reflected, compare_to):
     if type_ == "table" and name and name.startswith(_MANUAL_TABLE_PREFIXES):
         return False
-    # Never touch objects RoadOS does not own (PostGIS tiger/topology schemas shipped with the image).
+    # Never touch objects ATLAS does not own (PostGIS tiger/topology schemas shipped with the image).
     if type_ == "table" and reflected and compare_to is None:
         return False
     if type_ == "index" and reflected and compare_to is None and name and not name.startswith(("ix_", "uq_", "idx_")):

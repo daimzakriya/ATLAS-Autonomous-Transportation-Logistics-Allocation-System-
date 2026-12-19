@@ -10,6 +10,11 @@ variable "node_min" { type = number }
 variable "node_max" { type = number }
 variable "public_access_cidrs" { type = list(string) }
 variable "tags" { type = map(string) }
+variable "admin_role_arns" {
+  type        = list(string)
+  default     = []
+  description = "IAM roles (full ARN, including any path) given Kubernetes cluster-admin through EKS access entries."
+}
 
 data "aws_iam_policy_document" "cluster_assume" {
   statement {
@@ -106,10 +111,50 @@ resource "aws_eks_node_group" "default" {
 }
 
 resource "aws_eks_addon" "this" {
-  for_each     = toset(["vpc-cni", "coredns", "kube-proxy", "aws-ebs-csi-driver"])
+  for_each     = toset(["vpc-cni", "coredns", "kube-proxy"])
   cluster_name = aws_eks_cluster.this.name
   addon_name   = each.value
   depends_on   = [aws_eks_node_group.default]
+}
+
+# The EBS CSI driver creates the disks behind PersistentVolumeClaims (in-cluster Redpanda on staging, OSRM road
+# data). It needs its own IAM role (IRSA); without one, every claim stays Pending.
+data "aws_iam_policy_document" "ebs_csi_assume" {
+  statement {
+    actions = ["sts:AssumeRoleWithWebIdentity"]
+    principals {
+      type        = "Federated"
+      identifiers = [aws_iam_openid_connect_provider.this.arn]
+    }
+    condition {
+      test     = "StringEquals"
+      variable = "${replace(aws_eks_cluster.this.identity[0].oidc[0].issuer, "https://", "")}:sub"
+      values   = ["system:serviceaccount:kube-system:ebs-csi-controller-sa"]
+    }
+    condition {
+      test     = "StringEquals"
+      variable = "${replace(aws_eks_cluster.this.identity[0].oidc[0].issuer, "https://", "")}:aud"
+      values   = ["sts.amazonaws.com"]
+    }
+  }
+}
+
+resource "aws_iam_role" "ebs_csi" {
+  name               = "${var.name}-ebs-csi"
+  assume_role_policy = data.aws_iam_policy_document.ebs_csi_assume.json
+  tags               = var.tags
+}
+
+resource "aws_iam_role_policy_attachment" "ebs_csi" {
+  role       = aws_iam_role.ebs_csi.name
+  policy_arn = "arn:aws:iam::aws:policy/service-role/AmazonEBSCSIDriverPolicy"
+}
+
+resource "aws_eks_addon" "ebs_csi" {
+  cluster_name             = aws_eks_cluster.this.name
+  addon_name               = "aws-ebs-csi-driver"
+  service_account_role_arn = aws_iam_role.ebs_csi.arn
+  depends_on               = [aws_eks_node_group.default, aws_iam_role_policy_attachment.ebs_csi]
 }
 
 data "tls_certificate" "oidc" { url = aws_eks_cluster.this.identity[0].oidc[0].issuer }
@@ -127,3 +172,57 @@ output "cluster_security_group_id" { value = aws_eks_cluster.this.vpc_config[0].
 output "oidc_provider_arn" { value = aws_iam_openid_connect_provider.this.arn }
 output "oidc_issuer" { value = replace(aws_eks_cluster.this.identity[0].oidc[0].issuer, "https://", "") }
 output "node_role_name" { value = aws_iam_role.node.name }
+
+# AWS Load Balancer Controller (creates the ALB from the Ingress). Policy file: upstream docs/install/iam_policy.json
+# at the chart's appVersion; update the file together with the controller chart.
+data "aws_iam_policy_document" "lbc_assume" {
+  statement {
+    actions = ["sts:AssumeRoleWithWebIdentity"]
+    principals {
+      type        = "Federated"
+      identifiers = [aws_iam_openid_connect_provider.this.arn]
+    }
+    condition {
+      test     = "StringEquals"
+      variable = "${replace(aws_eks_cluster.this.identity[0].oidc[0].issuer, "https://", "")}:sub"
+      values   = ["system:serviceaccount:kube-system:aws-load-balancer-controller"]
+    }
+    condition {
+      test     = "StringEquals"
+      variable = "${replace(aws_eks_cluster.this.identity[0].oidc[0].issuer, "https://", "")}:aud"
+      values   = ["sts.amazonaws.com"]
+    }
+  }
+}
+
+resource "aws_iam_role" "lbc" {
+  name               = "${var.name}-lb-controller"
+  assume_role_policy = data.aws_iam_policy_document.lbc_assume.json
+  tags               = var.tags
+}
+
+resource "aws_iam_role_policy" "lbc" {
+  name   = "aws-load-balancer-controller"
+  role   = aws_iam_role.lbc.id
+  policy = file("${path.module}/files/aws-load-balancer-controller-v3.8.0.json")
+}
+
+output "lb_controller_role_arn" { value = aws_iam_role.lbc.arn }
+output "vpc_id_hint" { value = aws_eks_cluster.this.vpc_config[0].vpc_id }
+
+# Cluster administrators. EKS no longer makes the creator an admin implicitly in this setup, so list them here.
+resource "aws_eks_access_entry" "admin" {
+  for_each      = toset(var.admin_role_arns)
+  cluster_name  = aws_eks_cluster.this.name
+  principal_arn = each.value
+  tags          = var.tags
+}
+
+resource "aws_eks_access_policy_association" "admin" {
+  for_each      = toset(var.admin_role_arns)
+  cluster_name  = aws_eks_cluster.this.name
+  principal_arn = each.value
+  policy_arn    = "arn:aws:eks::aws:cluster-access-policy/AmazonEKSClusterAdminPolicy"
+  access_scope { type = "cluster" }
+  depends_on = [aws_eks_access_entry.admin]
+}

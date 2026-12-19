@@ -135,7 +135,7 @@ def make_platform_admin(client: TestClient) -> Actor:
     email = f"admin-{uuid.uuid4().hex[:6]}@roados-test.pk"
     with session_scope() as db:
         user = identity.create_user(db, email=email, password=PASSWORD, full_name="Platform Admin", verified=True)
-        org = Organization(name="RoadOS Platform", slug=f"platform-{uuid.uuid4().hex[:6]}", type="PLATFORM", status="ACTIVE")
+        org = Organization(name="ATLAS Platform", slug=f"platform-{uuid.uuid4().hex[:6]}", type="PLATFORM", status="ACTIVE")
         db.add(org)
         db.flush()
         m = OrganizationMember(org_id=org.id, user_id=user.id)

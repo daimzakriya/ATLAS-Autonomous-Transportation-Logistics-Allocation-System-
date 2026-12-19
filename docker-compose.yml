@@ -1,11 +1,11 @@
-# RoadOS local platform.
+# ATLAS local platform.
 #
 #   docker compose up -d                      -> data plane only (postgres/postgis, redis, redpanda, objectstore, mailpit)
 #   docker compose --profile app up -d        -> + api, tracking, worker, gateway (web + API gateway), simulator
 #   docker compose --profile observability up -d   -> + prometheus, grafana, loki, promtail, otel-collector, jaeger
 #   docker compose --profile routing up -d    -> + OSRM with a real Pakistan road network (one-off ~160 MB download)
 #
-# Host ports are deliberately non-default so RoadOS can run beside other local stacks.
+# Host ports are deliberately non-default so ATLAS can run beside other local stacks.
 name: roados
 
 x-app-env: &app-env

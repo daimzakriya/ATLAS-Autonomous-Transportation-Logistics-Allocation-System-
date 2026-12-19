@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Local Kubernetes demo: kind cluster (1 control plane + 2 workers), ingress-nginx, RoadOS via Helm.
+# Local Kubernetes demo: kind cluster (1 control plane + 2 workers), ingress-nginx, ATLAS via Helm.
 # Usage: scripts/kind-up.sh   ->  http://roados.localhost:8088
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -13,4 +13,4 @@ kubectl -n ingress-nginx rollout status deploy/ingress-nginx-controller --timeou
 kubectl apply -f https://github.com/kubernetes-sigs/metrics-server/releases/download/v0.7.2/components.yaml
 kubectl -n kube-system patch deploy metrics-server --type=json -p='[{"op":"add","path":"/spec/template/spec/containers/0/args/-","value":"--kubelet-insecure-tls"}]' || true
 helm upgrade --install roados infrastructure/helm/roados -n roados --create-namespace --wait --timeout 10m
-echo "RoadOS is up: http://roados.localhost:8088  (seed: kubectl -n roados exec deploy/roados-api -- roados seed --reset)"
+echo "ATLAS is up: http://roados.localhost:8088  (seed: kubectl -n roados exec deploy/roados-api -- roados seed --reset)"

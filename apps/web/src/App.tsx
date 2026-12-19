@@ -48,7 +48,7 @@ function RequireAuth({ children }: { children: ReactNode }) {
       <div role="alert" className="mx-auto mt-24 max-w-sm rounded-xl border bg-white p-6 text-center shadow-sm">
         <h2 className="font-semibold">Couldn't load your workspace</h2>
         <p className="mt-2 text-sm text-slate-600">
-          {e.status === 429 ? "Too many requests from this network right now. Wait a minute and try again." : e.message || "RoadOS isn't reachable."}
+          {e.status === 429 ? "Too many requests from this network right now. Wait a minute and try again." : e.message || "ATLAS isn't reachable."}
         </p>
         <div className="mt-4 flex justify-center gap-2">
           <button className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white" onClick={retry}>Try again</button>

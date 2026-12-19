@@ -16,7 +16,7 @@ spec:
       annotations:
         prometheus.io/scrape: "true"
         prometheus.io/port: "8000"
-        checksum/config: {{ toJson .Values | sha256sum | trunc 16 }}
+        checksum/config: {{ toJson .Values | sha256sum | trunc 16 | quote }}
     spec:
       serviceAccountName: roados
       terminationGracePeriodSeconds: 30
@@ -27,9 +27,14 @@ spec:
         - name: tracking
           image: {{ include "roados.backendImage" . }}
           imagePullPolicy: {{ .Values.image.backend.pullPolicy }}
-          command: ["roados", "tracking", "--port", "8000", "--workers", {{ $c.workers | quote }}{{ if $c.separateConsumer }}, "--no-consumer"{{ end }}]
+          command: ["roados", "tracking", "--port", "8000", "--workers", {{ $c.workers | quote }}{{ if $c.separateConsumer }}, "--no-consumer"{{ else }}, "--metrics-port", "9101"{{ end }}]
           env: {{- include "roados.env" . | nindent 12 }}
-          ports: [{ name: http, containerPort: 8000 }]
+            {{- include "roados.dbPool" .Values.tracking.db | nindent 12 }}
+          ports:
+            - { name: http, containerPort: 8000 }
+            {{- if not $c.separateConsumer }}
+            - { name: metrics, containerPort: 9101 }
+            {{- end }}
           resources: {{- toYaml $c.resources | nindent 12 }}
           startupProbe: { httpGet: { path: /health/live, port: http }, periodSeconds: 5, failureThreshold: 24 }
           readinessProbe: { httpGet: { path: /health/ready, port: http }, periodSeconds: 10, timeoutSeconds: 3, failureThreshold: 3 }

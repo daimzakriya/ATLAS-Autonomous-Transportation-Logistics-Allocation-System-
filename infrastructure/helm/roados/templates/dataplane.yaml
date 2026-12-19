@@ -30,7 +30,12 @@ spec:
   {{- if $storage }}
   volumeClaimTemplates:
     - metadata: { name: data }
-      spec: { accessModes: [ReadWriteOnce], resources: { requests: { storage: {{ $storage }} } } }
+      spec:
+        accessModes: [ReadWriteOnce]
+        {{- with $.Values.storageClassName }}
+        storageClassName: {{ . }}
+        {{- end }}
+        resources: { requests: { storage: {{ $storage }} } }
   {{- end }}
 ---
 apiVersion: v1

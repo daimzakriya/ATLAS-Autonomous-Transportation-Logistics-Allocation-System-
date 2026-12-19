@@ -11,7 +11,7 @@ function Shell({ title, subtitle, children }: { title: string; subtitle?: string
         <div className="flex items-center gap-3">
           <img src="/favicon.svg" className="h-10 w-10" alt="" />
           <div>
-            <div className="text-lg font-semibold">RoadOS</div>
+            <div className="text-lg font-semibold">ATLAS</div>
             <div className="text-xs uppercase tracking-widest text-slate-400">Intelligent Freight, Fleet &amp; Roadside Operations</div>
           </div>
         </div>
@@ -52,7 +52,7 @@ export function Login() {
   });
   const submit = (e: FormEvent) => { e.preventDefault(); m.mutate(); };
   return (
-    <Shell title="Sign in" subtitle="Welcome back to RoadOS">
+    <Shell title="Sign in" subtitle="Welcome back to ATLAS">
       <form onSubmit={submit} className="space-y-4">
         <Field label="E-mail"><input className="input" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} required /></Field>
         <Field label="Password"><input className="input" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required /></Field>
@@ -65,10 +65,10 @@ export function Login() {
       </div>
       <details className="mt-8 rounded-md border border-dashed border-slate-300 p-3 text-xs text-slate-500">
         <summary className="cursor-pointer font-medium">Demo accounts (seeded data)</summary>
-        <p className="mt-2">Password for all: <code>RoadOS-Demo-2026!</code></p>
+        <p className="mt-2">Password for all: <code>ATLAS-Demo-2026!</code></p>
         <ul className="mt-1 space-y-0.5">
           {["admin@roados.demo", "owner@indus.roados.demo", "dispatcher@indus.roados.demo", "driver1@indus.roados.demo", "logistics@blue.roados.demo", "ops@highway-rescue-karachi.roados.demo"].map((e) => (
-            <li key={e}><button type="button" className="hover:text-brand-700" onClick={() => { setEmail(e); setPassword("RoadOS-Demo-2026!"); }}>{e}</button></li>
+            <li key={e}><button type="button" className="hover:text-brand-700" onClick={() => { setEmail(e); setPassword("ATLAS-Demo-2026!"); }}>{e}</button></li>
           ))}
         </ul>
       </details>
@@ -87,7 +87,7 @@ export function Register() {
     onSuccess: (j) => { storeTokens(j); nav("/"); },
   });
   return (
-    <Shell title="Create your RoadOS account" subtitle="Your organisation is reviewed by a RoadOS administrator before it can transact.">
+    <Shell title="Create your ATLAS account" subtitle="Your organisation is reviewed by a ATLAS administrator before it can transact.">
       <form onSubmit={(e) => { e.preventDefault(); m.mutate(); }} className="space-y-3">
         <Field label="I am a">
           <select className="input" value={f.org_type} onChange={set("org_type")}>
@@ -169,7 +169,7 @@ export function AcceptInvite() {
     onSuccess: (j) => { storeTokens(j); nav("/"); },
   });
   return (
-    <Shell title="Join your team on RoadOS" subtitle="Already have an account? Sign in first, then open the invitation link again.">
+    <Shell title="Join your team on ATLAS" subtitle="Already have an account? Sign in first, then open the invitation link again.">
       <form onSubmit={(e) => { e.preventDefault(); m.mutate(); }} className="space-y-4">
         <Field label="Your name"><input className="input" value={f.full_name} onChange={(e) => setF({ ...f, full_name: e.target.value })} /></Field>
         <Field label="Password"><input className="input" type="password" value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} /></Field>

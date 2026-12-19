@@ -1,4 +1,4 @@
--- Extensions required by RoadOS. Alembic also ensures these exist (idempotent).
+-- Extensions required by ATLAS. Alembic also ensures these exist (idempotent).
 CREATE EXTENSION IF NOT EXISTS postgis;
 CREATE EXTENSION IF NOT EXISTS btree_gist;
 CREATE EXTENSION IF NOT EXISTS pgcrypto;

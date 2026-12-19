@@ -31,7 +31,7 @@ helm.sh/chart: {{ .Chart.Name }}-{{ .Chart.Version }}
 - { name: S3_REGION, value: {{ .Values.s3.region | quote }} }
 - { name: SMTP_HOST, value: {{ .Values.smtp.host | quote }} }
 - { name: SMTP_PORT, value: {{ .Values.smtp.port | quote }} }
-- { name: OSRM_URL, value: {{ .Values.osrmUrl | quote }} }
+- { name: OSRM_URL, value: {{ include "roados.osrmUrl" . | quote }} }
 - { name: OTEL_EXPORTER_OTLP_ENDPOINT, value: {{ .Values.otlpEndpoint | quote }} }
 - { name: CORS_ORIGINS, value: {{ printf "[\"%s\"]" .Values.publicWebUrl | quote }} }
 - name: DATABASE_URL
@@ -61,4 +61,30 @@ securityContext:
   allowPrivilegeEscalation: false
   readOnlyRootFilesystem: true
   capabilities: { drop: ["ALL"] }
+{{- end }}
+{{- /* Routing engine address: an explicit osrmUrl wins; otherwise the in-chart OSRM when enabled; empty = corridor graph. */ -}}
+{{- define "roados.osrmUrl" -}}
+{{- if .Values.osrmUrl }}{{ .Values.osrmUrl }}{{ else if .Values.osrm.enabled }}http://roados-osrm:5000{{ end -}}
+{{- end }}
+{{- /* DB pool env for one component: (include "roados.dbPool" .Values.api.db) */ -}}
+{{- define "roados.dbPool" -}}
+- { name: DB_POOL_SIZE, value: {{ .poolSize | quote }} }
+- { name: DB_MAX_OVERFLOW, value: {{ .maxOverflow | quote }} }
+{{- end }}
+{{- define "roados.maxPods" -}}
+{{- if .hpa.enabled }}{{ .hpa.max }}{{ else }}{{ .replicas }}{{ end -}}
+{{- end }}
+{{- /* Worst-case connections the backend can open; fails the render when it exceeds db.connectionLimit. */ -}}
+{{- define "roados.dbBudget" -}}
+{{- $v := .Values }}
+{{- $api := mul (include "roados.maxPods" $v.api | int) (int $v.api.workers) (add $v.api.db.poolSize $v.api.db.maxOverflow) }}
+{{- $tp := ternary (int $v.tracking.workers) (add (int $v.tracking.workers) 1) $v.tracking.separateConsumer }}
+{{- $trk := mul (include "roados.maxPods" $v.tracking | int) $tp (add $v.tracking.db.poolSize $v.tracking.db.maxOverflow) }}
+{{- $con := ternary (mul (int $v.tracking.consumer.replicas) (add $v.tracking.consumer.db.poolSize $v.tracking.consumer.db.maxOverflow)) 0 $v.tracking.separateConsumer }}
+{{- $wrk := mul (int $v.worker.replicas) (add $v.worker.db.poolSize $v.worker.db.maxOverflow) }}
+{{- $total := add $api $trk $con $wrk }}
+{{- if and (gt (int $v.db.connectionLimit) 0) (gt (int $total) (int $v.db.connectionLimit)) }}
+{{- fail (printf "database connection budget exceeded: worst case %d connections (api %d, tracking %d, consumer %d, worker %d) > db.connectionLimit %d - lower pool sizes or HPA maxima, or use a larger database" (int $total) (int $api) (int $trk) (int $con) (int $wrk) (int $v.db.connectionLimit)) }}
+{{- end }}
+{{- $total -}}
 {{- end }}

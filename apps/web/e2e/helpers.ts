@@ -1,6 +1,6 @@
 import { expect, type Page } from "@playwright/test";
 
-export const PASSWORD = "RoadOS-Demo-2026!";
+export const PASSWORD = "ATLAS-Demo-2026!";
 
 export async function signIn(page: Page, email: string) {
   await page.goto("/login");

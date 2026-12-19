@@ -20,7 +20,7 @@ export function PublicTrack() {
   const t = q.data;
   return (
     <div className="mx-auto max-w-xl p-4">
-      <div className="flex items-center gap-2 py-4"><img src="/favicon.svg" className="h-7 w-7" alt="" /><span className="font-semibold">RoadOS shipment tracking</span></div>
+      <div className="flex items-center gap-2 py-4"><img src="/favicon.svg" className="h-7 w-7" alt="" /><span className="font-semibold">ATLAS shipment tracking</span></div>
       <div className="rounded-xl border bg-white p-5 shadow-card">
         <div className="flex items-center justify-between"><span className="text-sm text-slate-500">{t.reference}</span><Status value={t.status} /></div>
         <h1 className="mt-2 text-2xl font-semibold">{t.status_label}</h1>

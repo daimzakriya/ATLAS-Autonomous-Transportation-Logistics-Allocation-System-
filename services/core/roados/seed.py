@@ -20,7 +20,7 @@ from sqlalchemy import text
 from roados.config import get_settings
 from roados.db import get_engine, session_scope
 
-PASSWORD = "RoadOS-Demo-2026!"  # noqa: S105 - documented demo-only credential for *.roados.demo accounts
+PASSWORD = "ATLAS-Demo-2026!"  # noqa: S105 - documented demo-only credential for *.roados.demo accounts
 rnd = random.Random(2026)
 
 CARRIERS = [
@@ -137,7 +137,7 @@ def _admin(client: Any) -> Api:
     with session_scope() as db:
         user = identity.create_user(db, email="admin@roados.demo", password=PASSWORD, full_name="Platform Administrator",
                                     verified=True)
-        org = Organization(name="RoadOS Platform", slug="roados-platform", type="PLATFORM", status="ACTIVE", is_demo=True)
+        org = Organization(name="ATLAS Platform", slug="roados-platform", type="PLATFORM", status="ACTIVE", is_demo=True)
         db.add(org)
         db.flush()
         m = OrganizationMember(org_id=org.id, user_id=user.id)
@@ -237,7 +237,7 @@ def run_seed(reset: bool, profile: str = "demo") -> dict:
                 for role, email in (("DISPATCHER", "dispatcher@indus.roados.demo"), ("FLEET_MANAGER", "fleet@indus.roados.demo"),
                                     ("FINANCE", "finance@indus.roados.demo")):
                     _invite_accept(client, c["owner"], email, role)
-            key = c["owner"].post("/api/v1/api-keys", {"name": "RoadOS GPS simulator", "scopes": ["tracking:ingest", "simulation:read"],
+            key = c["owner"].post("/api/v1/api-keys", {"name": "ATLAS GPS simulator", "scopes": ["tracking:ingest", "simulation:read"],
                                                        "description": "Demo simulator - all points are SIMULATED"})
             c["sim_key"] = key["key"]
             for v in c["vehicles"]:

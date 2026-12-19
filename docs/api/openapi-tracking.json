@@ -1,7 +1,7 @@
 {
   "openapi": "3.1.0",
   "info": {
-    "title": "RoadOS Tracking Service",
+    "title": "ATLAS Tracking Service",
     "description": "GPS ingestion and live tracking (separately deployed, separately scaled).",
     "version": "0.1.0"
   },

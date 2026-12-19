@@ -1,7 +1,7 @@
 {
   "openapi": "3.1.0",
   "info": {
-    "title": "RoadOS API",
+    "title": "ATLAS API",
     "description": "Intelligent Freight, Fleet & Roadside Operations Platform. All endpoints are versioned under /api/v1. Authenticate with `Authorization: Bearer <access token>` and select the active organisation with `X-Org-Id`. Mutating endpoints that create bookings or payments accept an `Idempotency-Key` header.",
     "version": "0.1.0"
   },
