@@ -84,10 +84,12 @@ p { margin: 1.5mm 0 2.5mm; }
 .cols > div { flex: 1; }
 .callout { background: #fff8e1; border-left: 3px solid #f2c94c; padding: 3.5mm 5mm; margin: 4mm 0; border-radius: 0 2mm 2mm 0; font-size: 10pt; }
 figure { margin: 3mm 0 4mm; page-break-inside: avoid; }
-figure img { width: 100%; border: 1px solid #dfe3ec; border-radius: 2mm; }
-figure.phone img { width: 52mm; } figure.phone { display: inline-block; margin-right: 4mm; vertical-align: top; width: 54mm; }
-figure.half img { max-height: 105mm; object-fit: contain; }
-figure.half { display: inline-block; width: 48.5%; vertical-align: top; } figure.half + figure.half { margin-left: 2.5%; }
+figure img { width: 100%; max-height: 120mm; object-fit: contain; background: #f4f6fa; border: 1px solid #dfe3ec; border-radius: 2mm; display: block; }
+figure.phone { display: inline-block; width: 31%; margin-right: 2%; vertical-align: top; }
+figure.phone:last-of-type { margin-right: 0; }
+figure.phone img { height: 112mm; width: 100%; object-fit: contain; background: #f4f6fa; }
+figure.half img { height: 92mm; width: 100%; object-fit: contain; background: #f4f6fa; }
+figure.half { display: inline-block; width: 49%; vertical-align: top; margin-right: 2%; } figure.half:nth-of-type(2n) { margin-right: 0; }
 figure.tall img { max-height: 150mm; width: auto; max-width: 100%; display: block; margin: 0 auto; }
 figcaption { color: #6b7590; font-size: 8.5pt; margin-top: 1.2mm; }
 table { width: 100%; border-collapse: collapse; margin: 3mm 0 4mm; font-size: 9.5pt; page-break-inside: avoid; }
@@ -95,7 +97,7 @@ th { text-align: left; color: #5d6780; font-weight: 600; border-bottom: 2px soli
 td { border-bottom: 1px solid #eef0f5; padding: 2mm 2.5mm; vertical-align: top; }
 td.good, .good { color: #138a4a; font-weight: 700; } .bad { color: #c0392b; font-weight: 600; }
 .screen { margin-bottom: 3mm; }
-.screen figure img { max-height: 96mm; width: auto; max-width: 100%; display: block; margin: 0 auto; }
+.screen figure img { height: 98mm; width: 100%; object-fit: contain; }
 .how { background: #f6f8fb; border-radius: 2mm; padding: 2.5mm 4mm; font-size: 9.5pt; }
 .how ul { margin: 1mm 0 0; padding-left: 5mm; }
 pre { background: #0d1117; color: #d6deeb; padding: 3mm 4mm; border-radius: 2mm; font-size: 7.8pt; line-height: 1.4; overflow: hidden; white-space: pre-wrap; }
