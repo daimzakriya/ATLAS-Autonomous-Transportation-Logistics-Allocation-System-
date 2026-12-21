@@ -68,6 +68,7 @@ def test_notification_survives_smtp_outage(client, monkeypatch):
     from roados.modules.notifications.service import deliver_pending
 
     s = get_settings()
+    smtp_port = s.smtp_port  # Mailpit's port here: 1025 in CI, 51025 with docker-compose
     monkeypatch.setattr(s, "smtp_port", 1)  # nothing listens here -> connection refused
     monkeypatch.setattr(s, "retry_base_seconds", 0.0)
     actor = register(client, "SHIPPER")  # registration succeeds even though e-mail cannot be sent
@@ -78,7 +79,7 @@ def test_notification_survives_smtp_outage(client, monkeypatch):
         row = db.execute(text("SELECT status, attempts, last_error FROM notification_delivery_attempts "
                               "WHERE destination=:e"), {"e": actor.email}).one()
     assert row.status == "DEAD" and row.attempts == s.notification_max_attempts and "refused" in row.last_error.lower() or row.last_error
-    monkeypatch.setattr(s, "smtp_port", 51025)  # SMTP back (Mailpit)
+    monkeypatch.setattr(s, "smtp_port", smtp_port)  # SMTP back (Mailpit)
     with session_scope() as db:
         db.execute(text("UPDATE notification_delivery_attempts SET status='PENDING', attempts=0, next_attempt_at=now()"))
     assert deliver_pending()["sent"] >= 1
