@@ -23,7 +23,8 @@ jobs:
     env:
       AWS_REGION: ${{ vars.AWS_REGION }}
       CLUSTER: ${{ vars.EKS_CLUSTER_NAME }}
-      TAG: ${{ github.sha }}
+      # Unique per attempt: ECR tags are immutable, so a re-run must not reuse the first attempt's tag.
+      TAG: ${{ github.sha }}-r${{ github.run_attempt }}
     steps:
       - uses: actions/checkout@v4
       - uses: aws-actions/configure-aws-credentials@v4

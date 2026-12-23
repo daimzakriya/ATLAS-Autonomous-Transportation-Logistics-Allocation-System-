@@ -33,3 +33,6 @@ backups/
 infrastructure/terraform/envs/*/terraform.tfvars
 # Demo video renders (large binaries)
 demo-out/
+
+# Local editor/assistant settings
+.claude/
