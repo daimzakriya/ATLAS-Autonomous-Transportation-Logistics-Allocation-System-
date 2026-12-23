@@ -7,7 +7,7 @@ publicWebUrl: https://roados.example.com
 secrets:
   create: false
   existingSecret: roados-secrets     # DATABASE_URL, REDIS_URL, JWT_SECRET synced from AWS Secrets Manager
-s3: { endpointUrl: "", bucket: CHANGE_ME, region: ap-south-1 }
+s3: { endpointUrl: "", bucket: CHANGE_ME, region: ap-southeast-2 }
 smtp: { host: email-smtp.ap-south-1.amazonaws.com, port: "587" }
 serviceAccount:
   annotations: { eks.amazonaws.com/role-arn: CHANGE_ME }
@@ -32,6 +32,9 @@ ingress:
     #   alb.ingress.kubernetes.io/ssl-redirect: "443"
     alb.ingress.kubernetes.io/listen-ports: '[{"HTTP":80}]'
     alb.ingress.kubernetes.io/healthcheck-path: /healthz
+    # Fixed name: without it the controller names the ALB itself, and a change of annotations would create a new
+    # load balancer with a new address.
+    alb.ingress.kubernetes.io/load-balancer-name: roados-staging
 prometheusRule: { enabled: true }
 serviceMonitor: { enabled: true }
 

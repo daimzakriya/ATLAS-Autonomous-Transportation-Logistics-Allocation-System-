@@ -62,8 +62,11 @@ jobs:
             --set image.web.tag=$TAG \
             --set s3.bucket=${{ vars.DOCUMENTS_BUCKET }} \
             --set "serviceAccount.annotations.eks\.amazonaws\.com/role-arn=${{ vars.APP_ROLE_ARN }}" \
+            --set s3.region=${{ vars.AWS_REGION }} \
             --set ingress.host=${{ vars.PUBLIC_HOST }} \
-            --set publicWebUrl=https://${{ vars.PUBLIC_HOST }} \
+            --set publicWebUrl=${{ vars.PUBLIC_SCHEME || 'http' }}://${{ vars.PUBLIC_HOST }} \
+            --set smtp.host= \
+            --set storageClass.create=false \
             --atomic --wait --timeout 10m
       - name: Verify rollout & readiness
         run: |

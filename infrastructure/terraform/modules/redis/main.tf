@@ -17,7 +17,7 @@ resource "aws_elasticache_subnet_group" "this" {
 
 resource "aws_security_group" "redis" {
   name        = "${var.name}-redis"
-  description = "ATLAS Redis - from EKS only"
+  description = "RoadOS Redis - from EKS only" # original name kept: changing a security group description forces replacement
   vpc_id      = var.vpc_id
   tags        = var.tags
 }

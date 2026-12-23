@@ -23,7 +23,7 @@ resource "aws_db_subnet_group" "this" {
 
 resource "aws_security_group" "db" {
   name        = "${var.name}-db"
-  description = "ATLAS PostgreSQL - from EKS only"
+  description = "RoadOS PostgreSQL - from EKS only" # original name kept: changing a security group description forces replacement
   vpc_id      = var.vpc_id
   tags        = var.tags
 }
