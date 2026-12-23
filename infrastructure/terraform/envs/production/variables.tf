@@ -49,3 +49,8 @@ variable "cluster_admin_role_arns" {
   default     = []
   description = "IAM role ARNs (with path) that get Kubernetes cluster-admin, e.g. the role you run Terraform with."
 }
+variable "github_oidc_subject" {
+  type        = string
+  default     = ""
+  description = "GitHub OIDC subject for the repository when it uses the immutable format (owner@id/repo@id); empty = github_repository."
+}

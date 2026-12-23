@@ -92,6 +92,7 @@ module "iam" {
   source              = "../../modules/iam"
   name                = var.name
   github_repository   = var.github_repository
+  github_oidc_subject = var.github_oidc_subject
   deploy_branch       = var.deploy_branch
   ecr_repository_arns = module.ecr.repository_arns
   eks_cluster_name    = module.eks.cluster_name

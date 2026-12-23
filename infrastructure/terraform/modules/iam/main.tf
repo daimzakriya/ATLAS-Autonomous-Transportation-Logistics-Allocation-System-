@@ -1,6 +1,12 @@
 # GitHub Actions OIDC deploy role (no long-lived AWS keys in GitHub) + IRSA role for the ATLAS pods.
 variable "name" { type = string }
 variable "github_repository" { type = string } # "owner/repo"
+variable "github_oidc_subject" {
+  type        = string
+  default     = ""
+  description = "Repository part of the GitHub OIDC sub claim. Empty = owner/repo. Repositories using GitHub's immutable subject format send owner@id/repo@id (gh api repos/OWNER/REPO/actions/oidc/customization/sub)."
+}
+locals { github_sub = var.github_oidc_subject != "" ? var.github_oidc_subject : var.github_repository }
 variable "deploy_branch" { type = string }
 variable "ecr_repository_arns" { type = list(string) }
 variable "eks_cluster_name" { type = string }
@@ -35,7 +41,7 @@ data "aws_iam_policy_document" "github_assume" {
     condition {
       test     = "StringLike"
       variable = "token.actions.githubusercontent.com:sub"
-      values   = ["repo:${var.github_repository}:ref:refs/heads/${var.deploy_branch}", "repo:${var.github_repository}:environment:*"]
+      values   = ["repo:${local.github_sub}:ref:refs/heads/${var.deploy_branch}", "repo:${local.github_sub}:environment:*"]
     }
   }
 }
