@@ -1,0 +1,32 @@
+# Least-privilege additions for the GitHub deploy role (EKS access entry group "roados-deployers").
+# Its access policy is AmazonEKSAdminPolicy scoped to the roados namespace; Helm also needs:
+#   - the Prometheus Operator objects the chart ships (PodMonitor, PrometheusRule) in that namespace,
+#   - read access to the cluster-wide StorageClass the chart once created (for diffs and rollbacks).
+# Apply once with an admin identity: kubectl apply -f infrastructure/kubernetes/deploy-rbac.yaml
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata: { name: roados-deployer-monitoring, namespace: roados }
+rules:
+  - apiGroups: ["monitoring.coreos.com"]
+    resources: ["podmonitors", "servicemonitors", "prometheusrules"]
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: { name: roados-deployer-monitoring, namespace: roados }
+roleRef: { apiGroup: rbac.authorization.k8s.io, kind: Role, name: roados-deployer-monitoring }
+subjects: [{ apiGroup: rbac.authorization.k8s.io, kind: Group, name: roados-deployers }]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata: { name: roados-deployer-read-storageclasses }
+rules:
+  - apiGroups: ["storage.k8s.io"]
+    resources: ["storageclasses"]
+    verbs: ["get", "list", "watch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata: { name: roados-deployer-read-storageclasses }
+roleRef: { apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: roados-deployer-read-storageclasses }
+subjects: [{ apiGroup: rbac.authorization.k8s.io, kind: Group, name: roados-deployers }]

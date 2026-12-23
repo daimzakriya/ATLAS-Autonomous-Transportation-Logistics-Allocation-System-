@@ -77,6 +77,9 @@ resource "aws_iam_role_policy" "deploy" {
 resource "aws_eks_access_entry" "deploy" {
   cluster_name  = var.eks_cluster_name
   principal_arn = aws_iam_role.deploy.arn
+  # Extra, narrow permissions the namespace-scoped admin policy lacks (monitoring CRDs, reading the
+  # StorageClass): granted to this group by infrastructure/kubernetes/deploy-rbac.yaml.
+  kubernetes_groups = ["roados-deployers"]
 }
 
 resource "aws_eks_access_policy_association" "deploy" {
