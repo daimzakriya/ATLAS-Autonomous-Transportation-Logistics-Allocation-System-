@@ -36,3 +36,7 @@ demo-out/
 
 # Local editor/assistant settings
 .claude/
+
+# Terraform plan files embed a state snapshot (passwords, secrets): never commit them
+*.plan
+*.tfplan
