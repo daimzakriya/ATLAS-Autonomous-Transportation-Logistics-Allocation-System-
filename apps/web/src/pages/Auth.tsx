@@ -65,10 +65,10 @@ export function Login() {
       </div>
       <details className="mt-8 rounded-md border border-dashed border-slate-300 p-3 text-xs text-slate-500">
         <summary className="cursor-pointer font-medium">Demo accounts (seeded data)</summary>
-        <p className="mt-2">Password for all: <code>ATLAS-Demo-2026!</code></p>
+        <p className="mt-2">Password for all: <code>RoadOS-Demo-2026!</code></p>
         <ul className="mt-1 space-y-0.5">
           {["admin@roados.demo", "owner@indus.roados.demo", "dispatcher@indus.roados.demo", "driver1@indus.roados.demo", "logistics@blue.roados.demo", "ops@highway-rescue-karachi.roados.demo"].map((e) => (
-            <li key={e}><button type="button" className="hover:text-brand-700" onClick={() => { setEmail(e); setPassword("ATLAS-Demo-2026!"); }}>{e}</button></li>
+            <li key={e}><button type="button" className="hover:text-brand-700" onClick={() => { setEmail(e); setPassword("RoadOS-Demo-2026!"); }}>{e}</button></li>
           ))}
         </ul>
       </details>
