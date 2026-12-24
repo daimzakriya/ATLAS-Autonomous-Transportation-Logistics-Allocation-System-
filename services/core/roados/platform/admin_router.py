@@ -54,7 +54,7 @@ def users(q: str | None = None, p: Principal = Depends(current_principal), db: S
                        FILTER (WHERE o.id IS NOT NULL), '[]') memberships
              FROM users u LEFT JOIN organization_members m ON m.user_id = u.id AND m.status='ACTIVE'
              LEFT JOIN organizations o ON o.id = m.org_id
-             WHERE (:q IS NULL OR u.email ILIKE '%' || :q || '%' OR u.full_name ILIKE '%' || :q || '%')
+             WHERE (CAST(:q AS text) IS NULL OR u.email ILIKE '%' || :q || '%' OR u.full_name ILIKE '%' || :q || '%')
              GROUP BY u.id ORDER BY u.created_at DESC LIMIT 300"""
     return [dict(r._mapping) for r in db.execute(text(sql), {"q": q})]
 
