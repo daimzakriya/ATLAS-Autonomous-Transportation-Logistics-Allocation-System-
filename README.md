@@ -109,9 +109,18 @@ docker compose --profile app run --rm -v "$PWD:/out" -e ROADOS_DEMO_KEYS_FILE=/o
 docker compose restart simulator
 ```
 
-Sign in with a demo account — password `ATLAS-Demo-2026!`: `owner@indus.roados.demo` (trucking company),
-`dispatcher@indus.roados.demo`, `driver1@indus.roados.demo` (open on a phone-sized window), `logistics@blue.roados.demo`
-(business customer), `ops@highway-rescue-karachi.roados.demo` (roadside provider), `admin@roados.demo`.
+Sign in with a demo account: `owner@indus.roados.demo` (trucking company), `dispatcher@indus.roados.demo`,
+`driver1@indus.roados.demo` (open on a phone-sized window), `logistics@blue.roados.demo` (business customer),
+`ops@highway-rescue-karachi.roados.demo` (roadside provider), `admin@roados.demo`.
+
+All demo accounts share one password, which depends on where ATLAS is running:
+
+| Where | Password |
+|---|---|
+| Local copy, after the seed command above | `ATLAS-Demo-2026!` |
+| Live AWS site | `RoadOS-Demo-2026!` (seeded before the project was renamed to ATLAS) |
+
+The demo account buttons on the sign-in page fill in the live site's password. On a local copy, type the local one.
 
 Developer loop without containers for the app: see [docs/deployment/LOCAL_SETUP.md](docs/deployment/LOCAL_SETUP.md)
 (`make api`, `make web`, `make simulator`). Run the demo scenarios: `python -m scenario_runner all` (from
