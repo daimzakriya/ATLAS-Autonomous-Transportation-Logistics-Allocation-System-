@@ -1,14 +1,14 @@
 # ATLAS — implementation status
 
-_Last updated 2026-12-17. Evidence for every "verified" claim is a test or a command listed below._
+_Last updated 2026-12-25. Evidence for every "verified" claim is a test or a command listed below._
 
 ## Summary
 
-A working, integrated platform runs locally in two modes: host processes with an in-process event bus, and a
+A working, integrated platform runs on AWS (EKS, Sydney region) and locally in two modes: host processes with an in-process event bus, and a
 containerised stack with Kafka (Redpanda), a separately deployed tracking service, a worker and an nginx gateway.
 Freight → booking → dispatch → tracking → delivery → invoice and breakdown → roadside recovery work end to end through
-the UI and the API. Kubernetes (Helm) and AWS (Terraform) code is written and validated but **not deployed** in this
-environment.
+the UI and the API. The AWS staging environment is created with Terraform, deployed with Helm and updated by GitHub
+Actions on every push to `main`.
 
 ## Implemented and verified
 
@@ -32,11 +32,12 @@ environment.
 | Driver PWA | Mobile layout, jobs, milestones, inspection, breakdown report, POD with camera, phone-location sharing (MANUAL_UPDATE), IndexedDB offline queue, service worker | browser check, e2e (mobile project) |
 | Simulator & seed | External simulator (7 profiles, time acceleration, run reclaim after crash); seed builds the full demo dataset through the API | live runs, scenario runner |
 | Containers | Backend + web/gateway images, compose profiles (app, observability, routing) | compose stack running; drill A |
-| CI/CD | GitHub Actions: lint, migrations check, tests with service containers, web build/tests, image build + Trivy, gitleaks, audits, helm lint + kubeconform, terraform validate; OIDC deploy workflow; manual infra workflow | written; **not yet run on GitHub** (no remote repository) |
+| CI/CD | GitHub Actions: lint, migrations check, tests with service containers, web build/tests, image build + Trivy, gitleaks, audits, helm lint + kubeconform, terraform validate; OIDC deploy workflow; manual infra workflow | CI and Deploy pass on GitHub (2026-12-25) |
 
 ## Test results (this environment)
 
-Latest full verification: 2026-12-17, after the pre-launch review (`docs/review/TECHNICAL_REVIEW.md`).
+Latest full local verification: 2026-12-17, after the pre-launch review (`docs/review/TECHNICAL_REVIEW.md`). The table
+shows those results; the last two rows are newer.
 
 | Suite | Result |
 |---|---|
@@ -51,6 +52,8 @@ Latest full verification: 2026-12-17, after the pre-launch review (`docs/review/
 | `helm lint` (local, staging, production) / kubeconform (production render) | pass / 20 valid |
 | `terraform validate` (staging, production) | valid |
 | Failure drill A (kill tracking container) | restarted healthy in ~12 s, ingestion continued, lag 0 |
+| Load test inside EKS: 42 dispatchers + 420 GPS trucks, 4 minutes (2026-12-19) | 0 errors at 117 requests/s after the connection-budget fix; **GPS ingest p95 717 ms misses its 300 ms target** |
+| GitHub Actions CI (2026-12-25) | all jobs pass: backend, web, Terraform, Helm, security scans, image builds |
 
 Bugs found and fixed while verifying: extracted tracking service failed to map cross-module foreign keys (now
 covered by a standalone-boot test); nginx gateway kept stale upstream IPs after container recreation; simulated payment
@@ -60,11 +63,14 @@ throughput, GPS loss on failed batches, worker HA, two running trips per driver,
 
 ## Partially implemented
 
-* **Kubernetes:** Helm chart complete and validated; `scripts/kind-up.sh` and `scripts/drill-k8s.sh` written but no
-  cluster was created in this session (the machine already runs other kind clusters).
-* **Observability stack:** Prometheus config, 8 alert rules, 7 generated Grafana dashboards, Loki/Promtail, Jaeger
-  wiring and OpenTelemetry instrumentation exist; the `observability` profile was not started and the dashboards were
-  not inspected in a running Grafana. `/metrics` endpoints are live.
+* **Kubernetes:** the Helm chart runs on EKS. The local kind cluster and the Kubernetes failure drills
+  (`scripts/kind-up.sh`, `scripts/drill-k8s.sh`) are scripted but have not been run.
+* **Observability stack:** Prometheus and all 7 Grafana dashboards run in the EKS cluster and show live data.
+  Loki/Promtail and Jaeger exist only in the local `observability` profile, which has not been verified.
+* **HTTPS:** the AWS site uses plain HTTP because no domain or certificate is set up, so browsers block phone location
+  sharing there. The demo uses the GPS simulator.
+* **Kafka on AWS:** staging runs one Redpanda broker inside the cluster. Amazon MSK is written in Terraform but not
+  available on the current AWS account.
 * **Offline driver app:** actions are queued and replayed safely; job details are only available offline if already
   loaded (API responses are not cached by the service worker).
 * **UI coverage of secondary APIs:** trailers, driver/vehicle document uploads, customer contacts, shipment line items,
@@ -77,8 +83,8 @@ throughput, GPS loss on failed batches, worker HA, two running trips per driver,
 ## Not implemented
 
 Real payment gateway · push notifications · SSO/MFA · PostgreSQL row-level security · native mobile apps · predictive
-(ML) maintenance · production Terraform environment (only `staging`) · External Secrets manifests (documented manual
-secret creation) · load/performance test results · real telematics device integrations · custom/depot geofences ·
+(ML) maintenance · a running production environment (Terraform code only) · External Secrets manifests (documented manual
+secret creation) · real telematics device integrations · custom/depot geofences ·
 PDF invoice generation (print view only) · platform-wide vehicle list page for admins.
 
 ## Deployment status
@@ -88,15 +94,16 @@ PDF invoice generation (print view only) · platform-wide vehicle list page for 
 | Local, host processes | running and verified |
 | Local, Docker Compose with Kafka | running and verified (gateway on :8080) |
 | Local Kubernetes (kind) | scripted, not executed |
-| AWS | code validated, **not provisioned**; no cloud cost incurred |
+| AWS staging (EKS, RDS, ElastiCache, S3, ECR, ALB; `ap-southeast-2`) | **running** since 2026-12-19, deployed by GitHub Actions |
+| AWS production | Terraform code validated, not provisioned |
 
-Estimated AWS cost if provisioned with defaults: ~USD 5–6/day running, ~USD 3/day paused — see
-`docs/deployment/COST.md`.
+Estimated AWS cost: ~USD 6–7/day running, ~USD 3/day paused — see `docs/deployment/COST.md`.
 
 ## Suggested next milestones
 
-1. Push to GitHub and get CI green; create the kind cluster and run the Kubernetes drills.
-2. Bring up the observability profile and validate dashboards/alerts with live traffic; add a k6 load test.
+1. Add a domain and HTTPS for the AWS site.
+2. Bring GPS ingest under its 300 ms target (cluster autoscaling or larger nodes), then measure again; run the
+   Kubernetes failure drills.
 3. httpOnly-cookie refresh tokens, PostgreSQL RLS as defence in depth, MFA for admins.
 4. Cache job details for offline drivers; UI for trailers/documents/contacts.
-5. Provision AWS staging for the demo window, then destroy.
+5. Pause or destroy AWS staging after the demo to stop the cost.

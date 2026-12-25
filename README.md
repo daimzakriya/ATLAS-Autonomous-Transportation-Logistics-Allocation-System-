@@ -128,7 +128,7 @@ Developer loop without containers for the app: see [docs/deployment/LOCAL_SETUP.
 
 ## Architecture in one paragraph
 
-A modular monolith (`services/core/roados`, FastAPI + SQLAlchemy + PostgreSQL/PostGIS) with 15 domain modules that
+A modular monolith (`services/core/roados`, FastAPI + SQLAlchemy + PostgreSQL/PostGIS) with 16 domain modules that
 own their tables and expose service functions, deployed as three roles: **api**, **tracking** (GPS ingestion, scaled
 separately) and **worker** (transactional-outbox relay to Kafka, idempotent consumer groups with retries and dead
 letters, schedulers). Redis holds the latest vehicle positions (late-point safe), S3 stores documents, an external GPS
