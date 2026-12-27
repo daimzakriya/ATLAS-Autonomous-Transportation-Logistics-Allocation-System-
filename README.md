@@ -81,7 +81,7 @@ Helm at deploy time, fixed it.
 | Control tower | Dispatch |
 |---|---|
 | <img src="docs/images/screens/control-tower-truck.jpg"> | <img src="docs/images/screens/dispatch.jpg"> |
-| **Shipment detail** | **Roadside incident** |
+| **Shipments** | **Roadside incidents** |
 | <img src="docs/images/screens/shipment-detail.jpg"> | <img src="docs/images/screens/roadside-incident.jpg"> |
 | **Finance** | **Platform audit log** |
 | <img src="docs/images/screens/finance.jpg"> | <img src="docs/images/screens/admin-audit.jpg"> |
@@ -92,6 +92,8 @@ Helm at deploy time, fixed it.
   <img src="docs/images/screens/driver-report.jpg" width="230"><br>
   <em>Driver app (installable PWA)</em>
 </p>
+
+More screens: [docs/SCREENSHOTS.md](docs/SCREENSHOTS.md).
 
 ## Delivery
 
@@ -153,6 +155,7 @@ docs/                     product, architecture, database, api, deployment, oper
 | Topic | Document |
 |---|---|
 | Status, tests, gaps | [docs/STATUS.md](docs/STATUS.md) |
+| Screenshots | [docs/SCREENSHOTS.md](docs/SCREENSHOTS.md) |
 | Product requirements / SRS / roadmap | [docs/product/](docs/product) |
 | Architecture, ADRs, diagrams, security | [ARCHITECTURE](docs/architecture/ARCHITECTURE.md) · [DIAGRAMS](docs/architecture/DIAGRAMS.md) · [SECURITY](docs/architecture/SECURITY.md) |
 | Event catalogue (generated) | [docs/architecture/EVENTS.md](docs/architecture/EVENTS.md) |
