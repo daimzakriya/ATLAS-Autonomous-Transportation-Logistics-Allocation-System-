@@ -98,7 +98,7 @@ PDF invoice generation (print view only) · platform-wide vehicle list page for 
 | AWS staging (EKS, RDS, ElastiCache, S3, ECR, ALB; `ap-southeast-2`) | **paused** since 2026-12-25 to save cost (servers and database stopped, data kept); ran from 2026-12-19, deployed by GitHub Actions |
 | AWS production | Terraform code validated, not provisioned |
 
-Estimated AWS cost: ~USD 6–7/day running, ~USD 3/day paused — see `docs/deployment/COST.md`.
+Estimated AWS cost: ~USD 11/day running, ~USD 4/day paused — see `docs/deployment/COST.md`.
 
 ## Suggested next milestones
 

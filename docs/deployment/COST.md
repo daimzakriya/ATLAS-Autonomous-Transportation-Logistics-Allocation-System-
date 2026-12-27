@@ -2,24 +2,25 @@
 
 Everything ATLAS needs runs locally for free (Docker Compose, kind). Use AWS only for the cloud demonstration window.
 
-## Expected AWS cost drivers (staging defaults, ap-south-1)
+## Expected AWS cost drivers (staging as deployed, Sydney `ap-southeast-2`)
 
-Figures are **approximate on-demand list prices** at the time of writing — confirm with the AWS Pricing Calculator;
-free-tier eligibility depends on your account and is not assumed.
+Figures are **on-demand list prices from the AWS Price List, checked on 2026-12-30**, before tax. Free-tier credits depend
+on your account and are not assumed; check the real spend in AWS Billing.
 
 | Resource | Approx. | Notes |
 |---|---|---|
-| EKS control plane | ~USD 0.10/h (~73/month) | Billed while the cluster exists, even with 0 nodes |
-| 2 × t3.large SPOT nodes (8 GiB, needed for the OSRM graph build) | ~USD 0.06/h total | Scale to 0 with `scripts/aws-pause.sh` |
-| Application Load Balancer | ~USD 0.02–0.03/h + LCUs | Exists while the Ingress exists |
-| RDS db.t4g.micro + 20 GB gp3 | ~USD 0.02/h + storage | Can be stopped for up to 7 days |
-| ElastiCache cache.t4g.micro | ~USD 0.02/h | Cannot be stopped; destroy when idle |
-| NAT gateway (if `enable_nat=true`) | ~USD 0.05–0.06/h + data | Disabled by default |
-| EBS gp3 (Redpanda 5 GB, OSRM 10 GB, node disks) | ~USD 0.10/day | Kept while paused, so OSRM restarts without a rebuild |
+| EKS control plane | USD 0.10/h (~73/month) | Billed while the cluster exists, even with 0 nodes |
+| 2 × m7i-flex.large on-demand nodes (8 GiB, needed for the OSRM graph build) | USD 0.24/h total | Scale to 0 with `scripts/aws-pause.sh`. The Terraform default is t3.large Spot, which this AWS account cannot launch |
+| Application Load Balancer | USD 0.025/h + LCUs | Exists while the Ingress exists |
+| Public IPv4 addresses (2 load balancer, 2 nodes) | USD 0.02/h total | The 2 load balancer addresses stay while paused |
+| RDS db.t4g.micro + 20 GB gp3 | USD 0.025/h + ~USD 0.09/day storage | Can be stopped for up to 7 days, then AWS restarts it |
+| ElastiCache cache.t4g.micro | USD 0.024/h | Cannot be stopped; destroy when idle |
+| NAT gateway (if `enable_nat=true`) | USD 0.059/h + data | Disabled by default |
+| EBS gp3 (Redpanda 5 GB, OSRM 10 GB, 2 × 20 GB node disks) | ~USD 0.17/day | Redpanda and OSRM disks are kept while paused, so OSRM restarts without a rebuild |
 | S3, ECR, Secrets Manager, CloudWatch | cents to a few dollars | log retention 7 days |
 
-Rough total while running with defaults: **~USD 6–7 per day**; paused (nodes 0, RDS stopped): ~USD 3 per day
-(EKS + ALB + Redis); destroyed: ~0 (only remote-state bucket if you created one).
+Rough total while running: **~USD 11 per day**; paused (nodes 0, RDS stopped): **~USD 4 per day**
+(EKS + ALB + Redis + storage); destroyed: ~0 (only remote-state bucket if you created one).
 
 ## Controls
 
