@@ -1,4 +1,4 @@
-# kube-prometheus-stack for the AWS staging cluster (namespace "monitoring", which the RoadOS NetworkPolicies allow
+# kube-prometheus-stack for the AWS staging cluster (namespace "monitoring", which the ATLAS NetworkPolicies allow
 # to scrape the backend). Install:
 #   helm upgrade --install kps prometheus-community/kube-prometheus-stack -n monitoring --create-namespace \
 #     -f infrastructure/monitoring/kube-prometheus-stack-values.yaml
@@ -10,7 +10,7 @@
 prometheus:
   prometheusSpec:
     retention: 2d
-    # Pick up the RoadOS chart's ServiceMonitor and PrometheusRule (they do not carry this release's label).
+    # Pick up the ATLAS chart's ServiceMonitor and PrometheusRule (they do not carry this release's label).
     serviceMonitorSelectorNilUsesHelmValues: false
     podMonitorSelectorNilUsesHelmValues: false
     ruleSelectorNilUsesHelmValues: false
