@@ -19,6 +19,10 @@ A cloud-native, multi-tenant SaaS for road logistics in Pakistan, deployed on AW
   <img alt="Terraform" src="https://img.shields.io/badge/Terraform-AWS-7B42BC?logo=terraform&logoColor=white">
 </p>
 
+<p align="center">
+  <a href="https://drive.google.com/file/d/136PwRHuhuqU-o8XyoV17GLzFawFgsnUZ/view?usp=sharing"><b>▶ Watch the demo video</b></a> (about 12 minutes, captions, no sound)
+</p>
+
 ---
 
 ## What ATLAS does
