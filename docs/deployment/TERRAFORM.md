@@ -20,7 +20,8 @@ Commands: `terraform fmt -recursive`, `terraform init -backend=false && terrafor
 
 Key variables (staging defaults): `enable_nat=false` (nodes in public subnets — demo only), `node_capacity_type=SPOT`,
 `node_instance_types=["t3.large","t3a.large"]`, `node_desired=2`, `db_instance_class=db.t4g.micro`,
-`redis_node_type=cache.t4g.micro`.
+`redis_node_type=cache.t4g.micro`. The current staging site overrides the region (`ap-southeast-2`) and the nodes
+(`ON_DEMAND`, `m7i-flex.large`), because its AWS account blocks Spot and larger instance types.
 
 Kafka: no MSK. A single Redpanda broker runs inside the cluster (Helm `redpanda.enabled`), which is adequate for a
 demo and avoids MSK's minimum cost. Switch `kafkaBootstrap` to an MSK/Confluent endpoint if durability across node

@@ -159,10 +159,9 @@ flowchart LR
 
 ```mermaid
 flowchart TB
-  user((Users / devices)) --> r53[Route 53 + ACM]
-  r53 --> alb[Application Load Balancer<br/>AWS Load Balancer Controller]
-  subgraph vpc["VPC 10.40.0.0/16 (2 AZs)"]
-    subgraph eks["EKS (managed node group, spot t3.large x2, scalable to 0)"]
+  user((Users / devices)) -->|HTTP| alb[Application Load Balancer<br/>AWS Load Balancer Controller]
+  subgraph vpc["ap-southeast-2 (Sydney): VPC 10.40.0.0/16 (2 AZs)"]
+    subgraph eks["EKS (managed node group, on-demand m7i-flex.large x2, scalable to 0)"]
       web[roados-web x2<br/>gateway] --> apip[roados-api x2-6 HPA]
       web --> trk[roados-tracking x2-8 HPA]
       wkr[roados-worker]

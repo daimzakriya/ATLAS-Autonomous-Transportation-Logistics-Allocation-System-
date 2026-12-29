@@ -14,7 +14,8 @@
 ## 1. One-off prerequisites
 
 * AWS account, AWS CLI v2 logged in with an admin-capable profile, Terraform ≥ 1.6, kubectl, Helm 3.
-* Region: `ap-south-1` (Mumbai) by default — nearest to Pakistan.
+* Region: the current staging site runs in `ap-southeast-2` (Sydney). The Terraform default is `ap-south-1` (Mumbai, nearest
+  to Pakistan); set `region` in `terraform.tfvars` to choose another.
 * (Recommended) remote state: create an S3 bucket + DynamoDB lock table and uncomment the `backend "s3"` block in
   `infrastructure/terraform/envs/staging/versions.tf`.
 
@@ -69,7 +70,7 @@ helm upgrade --install roados infrastructure/helm/roados -n roados -f infrastruc
 | Kafka | One in-cluster Redpanda pod (dev mode: no replication; cheap, not durable). `enable_msk = true` switches to MSK | Amazon MSK, 3 brokers in 3 AZs, TLS + SASL/SCRAM, replication 3, `min.insync.replicas` 2 |
 | PostgreSQL | RDS single-AZ, 3-day backups | RDS Multi-AZ, 14-day point-in-time restore, Performance Insights, deletion protection |
 | Redis | One node | Primary + replica, automatic failover |
-| Nodes | 2 × t3.large Spot, public subnets | 3–12 × m6i.large on-demand, private subnets behind NAT |
+| Nodes | 2 × m7i-flex.large on-demand as deployed (Terraform default: 2 × t3.large Spot), public subnets | 3–12 × m6i.large on-demand, private subnets behind NAT |
 | Routing | OSRM in the cluster, 1 replica | OSRM, 2 replicas on different nodes |
 | App | 2 API, 2 tracking, 2 workers | 3+ API, 3+ tracking (HTTP) + 3 GPS consumers, 2 workers (leader-elected), simulator off |
 
