@@ -1,6 +1,6 @@
 # ATLAS — implementation status
 
-_Last updated 2026-12-25. Evidence for every "verified" claim is a test or a command listed below._
+_Last updated 2026-12-30. Evidence for every "verified" claim is a test or a command listed below._
 
 ## Summary
 
@@ -8,7 +8,8 @@ A working, integrated platform runs on AWS (EKS, Sydney region) and locally in t
 containerised stack with Kafka (Redpanda), a separately deployed tracking service, a worker and an nginx gateway.
 Freight → booking → dispatch → tracking → delivery → invoice and breakdown → roadside recovery work end to end through
 the UI and the API. The AWS staging environment is created with Terraform, deployed with Helm and updated by GitHub
-Actions on every push to `main`.
+Actions on every push to `main`. It has been **paused since 2026-12-25** to save cost, so the live site is offline until it
+is resumed.
 
 ## Implemented and verified
 
@@ -94,7 +95,7 @@ PDF invoice generation (print view only) · platform-wide vehicle list page for 
 | Local, host processes | running and verified |
 | Local, Docker Compose with Kafka | running and verified (gateway on :8080) |
 | Local Kubernetes (kind) | scripted, not executed |
-| AWS staging (EKS, RDS, ElastiCache, S3, ECR, ALB; `ap-southeast-2`) | **running** since 2026-12-19, deployed by GitHub Actions |
+| AWS staging (EKS, RDS, ElastiCache, S3, ECR, ALB; `ap-southeast-2`) | **paused** since 2026-12-25 to save cost (servers and database stopped, data kept); ran from 2026-12-19, deployed by GitHub Actions |
 | AWS production | Terraform code validated, not provisioned |
 
 Estimated AWS cost: ~USD 6–7/day running, ~USD 3/day paused — see `docs/deployment/COST.md`.
